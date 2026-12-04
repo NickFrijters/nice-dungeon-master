@@ -72,6 +72,7 @@ If you're on Claude Code, you're in the right place.
 - <img src="skills/dnd/display/icons/potion.png" height="18"> **Tutor / learning mode** — enable per-session for automatic hint blocks after every scene, decision point, and roll; ideal for players new to D&D
 - <img src="skills/dnd/display/icons/chat.png" height="18"> **Spoken narration** — tap the speaker on any narration block to hear it read aloud, or turn on auto-narrate. The voice is Kyutai's Pocket TTS running on your own computer (English and Dutch, picked from the text): no remote service, no API key, nothing sent anywhere. One-time setup: `python -m venv ~/.cache/claude-dnd/tts-pocket/venv`, then install `pocket-tts` into it. The display loads the voice in the background when it starts (about 30 seconds the first time); clips are cached so replays are instant. Without the setup the speaker button says so instead of using another voice. `DND_LOCAL_TTS=off` turns it off.
 - <img src="skills/dnd/display/icons/focus.png" height="18"> **Browser-side sound effects** — 12 SFX types synthesized on demand via numpy and played through Web Audio API; works on any device with the tab open, including phones over LAN
+- <img src="skills/dnd/display/icons/focus.png" height="18"> **Ambient sound** — the quiet sound of the place on screen (the inn's chatter and fire, wind, rain, waves and gulls, temple bells, birds by day and crickets and an owl at night, a heartbeat in a fight), made in the browser with no sound files; see [Ambient sound](#ambient-sound)
 - <img src="skills/dnd/display/icons/dragon.png" height="18"> **Couch co-op** — multiple characters, shared display, turn order visible to everyone in the room
 - <img src="skills/dnd/display/icons/attack.png" height="18"> **Combat tracker** — auto-rolled initiative, `▶` turn pointer, HP bars, inline dice math sent to display
 - <img src="skills/dnd/display/icons/dagger.png" height="18"> **Helper scripts** — dice rolling, ability scores, combat, character stat derivation, conditions/tracker, calendar, SRD data sync, SRD lookup, supplemental data builder
@@ -495,6 +496,16 @@ python3 ${CLAUDE_SKILL_DIR}/display/push_stats.py --world-time \
 
 Valid `time` values: `dawn`, `morning`, `midday`, `afternoon`, `evening`, `dusk`, `night`
 Valid `weather` values: `calm`, `clear`, `overcast`, `rainy`, `stormy`
+
+### Ambient sound
+
+The play screen plays a soft, endless room tone that matches the background: it follows the scene the display detects (or the place name on the party map and the battle map's biome), the time of day, the weather and combat. It is made in the browser with the Web Audio API, so there are no sound files and nothing to install.
+
+- Rain and thunder sound muffled and softer in places with a roof (inn, dungeon, cave, crypt, castle, temple, sewer).
+- Everything drops back while the narrator speaks, and fades between places over a few seconds.
+- Settings → **Ambient sound**: Off, Soft, Normal (default) or Loud, the same on every screen. The ♫ button at the bottom left silences only the screen it is on (for a PC next to the TV).
+- Before the story names a place, nothing plays: the display's default inn is not assumed.
+- Browsers only allow sound after a click or key press, so the sound starts at the first one.
 
 ### Sound Effects
 

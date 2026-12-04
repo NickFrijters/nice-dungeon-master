@@ -10,7 +10,7 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.63.0] — 2026-12-04 — combat at a glance
+## [2.64.0] — 2026-12-04 — combat at a glance
 
 ### Added
 - **Who acts now and who is next:** the initiative bar shows a disc per creature (green party, red enemies), a gold **Now** tag on whoever's turn it is and a **Next** tag on who follows (defeated enemies skipped). Defeated enemies show a skull and **Defeated**; a party member at 0 HP pulses red with **Dying**. HP bars turn amber (party) or dark red (enemies) once someone is bloodied (half HP or less).
@@ -19,6 +19,19 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - **Area spells:** Fireball, Shatter, Sleep, Web, Hypnotic Pattern and about 40 more show their area under the pointer (a glowing circle for spheres, cones and lines from the caster, Thunderwave's cube next to the caster, Spirit Guardians around them). Creatures caught are ringed (foes red, friends dashed gold, with "2 foes, 1 friend!"), a spot beyond the range is greyed out and refused. Clicking places it: `Casts Fireball at K4 (20-ft radius): catches Goblin 1, Goblin Boss and Dagna (a friend!).`
 - **Fight log:** the line under the battle map shows the last hits, heals and who fell, newest first (`Joris → Goblin Boss −12`, `Dagna fells Goblin 3`). The display keeps it from the HP the DM pushes and credits it to whoever's turn it was; saved with the campaign.
 - **Victory screen:** when the fight ends, every screen shows **Victory!** (or **Defeat** / **The fight is over** when the party fled or talked their way out) with the rounds, foes defeated, minutes at the table and a card per hero: damage dealt, foes felled, healing, damage taken, and a **Hero of the fight**. Closes with a button, a click outside, or after 30 seconds.
+
+## [2.61.0] — 2026-12-04 — ambient sound
+
+### Added
+- **Ambient sound that matches the place:** the play screen plays a soft room tone for the scene on screen, made in the browser (no sound files). New sounds: distant bells in temples and towns, a magic shimmer in arcane places, gulls at sea and on the beach, creaking timbers on a ship, an owl at night in the forest, and a slow heartbeat under a fight (chatter, birds, gulls and bells stop in combat). Birds and gulls sing by day, crickets and the owl at dusk and night.
+- Rain and thunder are muffled and softer when the party is indoors (inn, dungeon, cave, crypt, castle, temple, sewer).
+- The ambient sound drops back while the narrator speaks.
+- **Settings → Ambient sound:** Off, Soft, Normal or Loud, the same on every screen. The ♫ button (bottom left) silences only its own screen; when the setting is Off it opens Settings.
+
+### Fixed
+- The inn was never heard or named: the display starts on "inn" as a default, so a story that really began in an inn never counted as a scene change. The inn now counts once the narration clearly describes it, and until then no place name ("The Inn") is shown.
+- The ambient sound did not start if sound was off at the first click and switched on later (only a reload helped).
+- The fire's crackle made a fresh three seconds of noise several times a second; the noise is now made once and reused (less CPU on the TV).
 
 ## [2.60.0] — 2026-12-04 — read-along text
 

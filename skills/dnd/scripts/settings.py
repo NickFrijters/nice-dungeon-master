@@ -31,6 +31,7 @@ SKINS = ("vellum",)   # one look only: Vellum
 TYPE_SPEEDS = ("normal", "fast", "instant")
 # Read-along: how the story text lights up while the narrator reads it aloud. The first is the default.
 READ_ALONG = ("sentence", "word", "typewriter", "off")
+AMBIENT_LEVELS = ("off", "soft", "normal", "loud")   # room tone of the place on the play screen
 NARRATOR_VOICES = ("am_adam", "am_fenrir", "am_onyx", "bm_george")   # Kokoro voices; first is the default
 TEXT_SIZE_MIN, TEXT_SIZE_MAX, TEXT_SIZE_STEP = 0.5, 2.0, 0.05
 # Interface text size: the left pane, Party Input and the combat side lists (the story has its own Text size).
@@ -54,6 +55,7 @@ DEFAULTS = {
     "read_along": "sentence",
     "roll_on_screen": False,
     "sound_effects": True,
+    "ambient_sound": "normal",
 }
 
 _CHOICES = {
@@ -65,12 +67,13 @@ _CHOICES = {
     "type_speed": TYPE_SPEEDS,
     "read_along": READ_ALONG,
     "narrator_voice": NARRATOR_VOICES,
+    "ambient_sound": AMBIENT_LEVELS,
 }
 _BOOLS = ("explain_dutch", "narration_audio", "roll_on_screen", "sound_effects")
 
 #: Keys the play screen needs to draw itself.
 DISPLAY_KEYS = ("theme", "skin", "text_size", "ui_size", "type_speed", "roll_on_screen",
-                "sound_effects", "narration_audio", "read_along")
+                "sound_effects", "ambient_sound", "narration_audio", "read_along")
 
 
 def display_settings() -> dict:
