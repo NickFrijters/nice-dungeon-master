@@ -10,12 +10,33 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.60.0] — 2026-12-04 — Create a character
+## [2.62.0] — 2026-12-04 — Create a character
 
 ### Added
 - **Create a character:** a step-by-step screen in the app (Manage characters → **Create a character**, or **+ New character** next to a party): who (name, player, New or Experienced, which party, level), race or species, class, background, ability scores, skills, personality, and a review of the finished sheet. **New** players get short explanations, classes marked "easy start", scores already placed where the class needs them ("Recommended") and skills picked for them; **Experienced** players also get the standard array, point buy and 4d6 rolls, the full class details, and can pick their own spells. The campaign's ruleset decides the rules: 2014 race bonuses, or 2024 species with the background's +2/+1 (or +1/+1/+1) and origin feat.
 - The display writes a legal sheet itself (`scripts/character_builder.py`, on top of `character.py`): racial or background increases, HP (average above level 1, Dwarven Toughness), AC from the class's starting armor, saving throws, skills, attacks with the starting weapons, spell save DC, starting kit. It goes to the party and the roster, the Experience setting is saved, and an open game shows the character in the sidebar at once. A `[Menu]: character-created` line tells the DM to finish only what is still open (spells left to the DM, subclass above level 1, Expertise, the Character Pillar).
 - **Describe it, the DM builds it:** instead of the steps, type who the character is in a sentence or two; a `[Menu]: character-describe` line asks the DM to build a legal sheet from it.
+
+## [2.61.0] — 2026-12-04 — ambient sound
+
+### Added
+- **Ambient sound that matches the place:** the play screen plays a soft room tone for the scene on screen, made in the browser (no sound files). New sounds: distant bells in temples and towns, a magic shimmer in arcane places, gulls at sea and on the beach, creaking timbers on a ship, an owl at night in the forest, and a slow heartbeat under a fight (chatter, birds, gulls and bells stop in combat). Birds and gulls sing by day, crickets and the owl at dusk and night.
+- Rain and thunder are muffled and softer when the party is indoors (inn, dungeon, cave, crypt, castle, temple, sewer).
+- The ambient sound drops back while the narrator speaks.
+- **Settings → Ambient sound:** Off, Soft, Normal or Loud, the same on every screen. The ♫ button (bottom left) silences only its own screen; when the setting is Off it opens Settings.
+
+### Fixed
+- The inn was never heard or named: the display starts on "inn" as a default, so a story that really began in an inn never counted as a scene change. The inn now counts once the narration clearly describes it, and until then no place name ("The Inn") is shown.
+- The ambient sound did not start if sound was off at the first click and switched on later (only a reload helped).
+- The fire's crackle made a fresh three seconds of noise several times a second; the noise is now made once and reused (less CPU on the TV).
+
+## [2.60.0] — 2026-12-04 — read-along text
+
+### Added
+- **Read-along:** while the narrator reads aloud, the part being read lights up. New **Read-along** setting (Settings > Language and sound, every screen): **Sentence by sentence** (default: the whole passage is on screen when the voice starts, a little dimmed, and the sentence being read lights up; read sentences return to full colour), **Word by word** (the same per word), **Typewriter + sentence** (the text types in the voice's tempo as before, and the sentence being read lights up) or **Off**. Works for live narration and for a block replayed with ▶. The position is worked out from the length of the voice clip (letters plus the pauses at full stops and commas), so sentences stay in step; single words can be a fraction early or late. The text keeps following the voice down the page unless a reader scrolled away. Drawn with the browser's highlight feature, so the story text itself is never changed; a browser without it shows the text as before.
+
+### Fixed
+- Finishing a block no longer drops its last line when the text did not end with a newline (the cursor line was removed instead of only losing its cursor).
 
 ## [2.59.0] — 2026-12-04 — end-of-session summary
 
