@@ -29,6 +29,7 @@ RULESETS = ("2014", "2024")
 THEMES = ("dark", "light", "auto")
 SKINS = ("vellum",)   # one look only: Vellum
 TYPE_SPEEDS = ("normal", "fast", "instant")
+AMBIENT_LEVELS = ("off", "soft", "normal", "loud")   # room tone of the place on the play screen
 NARRATOR_VOICES = ("am_adam", "am_fenrir", "am_onyx", "bm_george")   # Kokoro voices; first is the default
 TEXT_SIZE_MIN, TEXT_SIZE_MAX, TEXT_SIZE_STEP = 0.5, 2.0, 0.05
 # Interface text size: the left pane, Party Input and the combat side lists (the story has its own Text size).
@@ -51,6 +52,7 @@ DEFAULTS = {
     "type_speed": "normal",
     "roll_on_screen": False,
     "sound_effects": True,
+    "ambient_sound": "normal",
 }
 
 _CHOICES = {
@@ -61,12 +63,13 @@ _CHOICES = {
     "skin": SKINS,
     "type_speed": TYPE_SPEEDS,
     "narrator_voice": NARRATOR_VOICES,
+    "ambient_sound": AMBIENT_LEVELS,
 }
 _BOOLS = ("explain_dutch", "narration_audio", "roll_on_screen", "sound_effects")
 
 #: Keys the play screen needs to draw itself.
 DISPLAY_KEYS = ("theme", "skin", "text_size", "ui_size", "type_speed", "roll_on_screen",
-                "sound_effects", "narration_audio")
+                "sound_effects", "ambient_sound", "narration_audio")
 
 
 def display_settings() -> dict:

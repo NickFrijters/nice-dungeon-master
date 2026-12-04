@@ -123,7 +123,7 @@ class Round3Test(unittest.TestCase):
     def test_wiring(self):
         h = (D / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("function _speedText(sp)", h)
-        self.assertIn("activeScene.name !== 'tavern'", h)                       # no "The Inn" guess as a place
+        self.assertIn("scene.confirmed !== false", h)                           # no "The Inn" guess as a place until the story names it
         self.assertIn("animation-name: beatNudgeSide;", h)                       # combat Continue beside the strip
         cmds = (ROOT / "skills" / "dnd" / "SKILL-commands.md").read_text(encoding="utf-8")
         self.assertIn("Fast path for `[Menu]: load` (hard rule)", cmds)
