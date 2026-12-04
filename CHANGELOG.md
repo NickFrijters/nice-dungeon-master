@@ -10,7 +10,7 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.60.0] — 2026-12-04 — The voice starts after the first sentence, instant answers on every turn
+## [2.62.0] — 2026-12-04 — The voice starts after the first sentence, instant answers on every turn
 
 ### Added
 - **The voice starts after the first sentence:** with spoken narration on, the text waits for its voice so both start together, and the voice used to be made for the whole block first (a long description kept the table waiting for many seconds after the DM had answered). The display now voices a block in pieces: a short first one that is ready in a second or two, then the rest while it plays. The text keeps pace with the voice as more of it arrives. Stored clips still play at once.
