@@ -10,6 +10,11 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.59.0] — 2026-12-04 — end-of-session summary
+
+### Added
+- **End-of-session summary page:** at the end of an evening (`/dm:dnd end`, or Save & exit in the browser) the DM writes a page for the table: what happened, moments to remember, loose ends and a teaser for next time. Who got XP (and for what) comes from the award ledger and the party's level and XP from the sheets, so those are never guessed. One self-contained page per session in the campaign's `summaries/` folder (`scripts/session_summary.py`). The Main Menu shows a **Last session** button on each campaign that has one, and the page is at `/summary/<campaign>` for every device on the network, with **Share link**, **Save as file** (one HTML file to send to the friends) and **Print / PDF**.
+
 ## [2.58.0] — 2026-12-04 — NPC portraits, the display keeps the numbers, prepared fights
 
 ### Added
