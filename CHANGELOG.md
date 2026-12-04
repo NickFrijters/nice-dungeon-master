@@ -10,7 +10,7 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.59.0] — 2026-12-04 — ambient sound
+## [2.61.0] — 2026-12-04 — ambient sound
 
 ### Added
 - **Ambient sound that matches the place:** the play screen plays a soft room tone for the scene on screen, made in the browser (no sound files). New sounds: distant bells in temples and towns, a magic shimmer in arcane places, gulls at sea and on the beach, creaking timbers on a ship, an owl at night in the forest, and a slow heartbeat under a fight (chatter, birds, gulls and bells stop in combat). Birds and gulls sing by day, crickets and the owl at dusk and night.
@@ -22,6 +22,11 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - The inn was never heard or named: the display starts on "inn" as a default, so a story that really began in an inn never counted as a scene change. The inn now counts once the narration clearly describes it, and until then no place name ("The Inn") is shown.
 - The ambient sound did not start if sound was off at the first click and switched on later (only a reload helped).
 - The fire's crackle made a fresh three seconds of noise several times a second; the noise is now made once and reused (less CPU on the TV).
+
+## [2.59.0] — 2026-12-04 — end-of-session summary
+
+### Added
+- **End-of-session summary page:** at the end of an evening (`/dm:dnd end`, or Save & exit in the browser) the DM writes a page for the table: what happened, moments to remember, loose ends and a teaser for next time. Who got XP (and for what) comes from the award ledger and the party's level and XP from the sheets, so those are never guessed. One self-contained page per session in the campaign's `summaries/` folder (`scripts/session_summary.py`). The Main Menu shows a **Last session** button on each campaign that has one, and the page is at `/summary/<campaign>` for every device on the network, with **Share link**, **Save as file** (one HTML file to send to the friends) and **Print / PDF**.
 
 ## [2.58.0] — 2026-12-04 — NPC portraits, the display keeps the numbers, prepared fights
 
