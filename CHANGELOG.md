@@ -10,6 +10,19 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.61.0] — 2026-12-04 — ambient sound
+
+### Added
+- **Ambient sound that matches the place:** the play screen plays a soft room tone for the scene on screen, made in the browser (no sound files). New sounds: distant bells in temples and towns, a magic shimmer in arcane places, gulls at sea and on the beach, creaking timbers on a ship, an owl at night in the forest, and a slow heartbeat under a fight (chatter, birds, gulls and bells stop in combat). Birds and gulls sing by day, crickets and the owl at dusk and night.
+- Rain and thunder are muffled and softer when the party is indoors (inn, dungeon, cave, crypt, castle, temple, sewer).
+- The ambient sound drops back while the narrator speaks.
+- **Settings → Ambient sound:** Off, Soft, Normal or Loud, the same on every screen. The ♫ button (bottom left) silences only its own screen; when the setting is Off it opens Settings.
+
+### Fixed
+- The inn was never heard or named: the display starts on "inn" as a default, so a story that really began in an inn never counted as a scene change. The inn now counts once the narration clearly describes it, and until then no place name ("The Inn") is shown.
+- The ambient sound did not start if sound was off at the first click and switched on later (only a reload helped).
+- The fire's crackle made a fresh three seconds of noise several times a second; the noise is now made once and reused (less CPU on the TV).
+
 ## [2.60.0] — 2026-12-04 — read-along text
 
 ### Added
