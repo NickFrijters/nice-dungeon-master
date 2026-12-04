@@ -23,6 +23,14 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - The ambient sound did not start if sound was off at the first click and switched on later (only a reload helped).
 - The fire's crackle made a fresh three seconds of noise several times a second; the noise is now made once and reused (less CPU on the TV).
 
+## [2.60.0] — 2026-12-04 — read-along text
+
+### Added
+- **Read-along:** while the narrator reads aloud, the part being read lights up. New **Read-along** setting (Settings > Language and sound, every screen): **Sentence by sentence** (default: the whole passage is on screen when the voice starts, a little dimmed, and the sentence being read lights up; read sentences return to full colour), **Word by word** (the same per word), **Typewriter + sentence** (the text types in the voice's tempo as before, and the sentence being read lights up) or **Off**. Works for live narration and for a block replayed with ▶. The position is worked out from the length of the voice clip (letters plus the pauses at full stops and commas), so sentences stay in step; single words can be a fraction early or late. The text keeps following the voice down the page unless a reader scrolled away. Drawn with the browser's highlight feature, so the story text itself is never changed; a browser without it shows the text as before.
+
+### Fixed
+- Finishing a block no longer drops its last line when the text did not end with a newline (the cursor line was removed instead of only losing its cursor).
+
 ## [2.59.0] — 2026-12-04 — end-of-session summary
 
 ### Added

@@ -314,6 +314,22 @@
     font-style: normal;
   }
 
+  /* Read-along (Settings > Read-along): the words the narrator is saying light up. Painted with the CSS Custom
+     Highlight API, so the story text itself is never cut into spans while the typewriter is still writing it.
+     ra-dim: the not-yet-read rest of the block steps back; ra-done: what has been read is normal again;
+     ra-now: the sentence or word being spoken. */
+  .dm-block.ra-dim p, .dm-block.ra-dim p em { color: rgba(212, 196, 160, 0.42); transition: color .3s ease; }
+  ::highlight(ra-done) { color: #d4c4a0; }
+  ::highlight(ra-now)  { color: #fff3d2; background-color: rgba(220, 175, 80, 0.22); }
+  :root[data-theme="light"] .dm-block.ra-dim p, :root[data-theme="light"] .dm-block.ra-dim p em { color: rgba(40, 28, 14, 0.4); }
+  :root[data-theme="light"] ::highlight(ra-done) { color: rgb(40, 28, 14); }
+  :root[data-theme="light"] ::highlight(ra-now)  { color: rgb(20, 12, 4); background-color: rgba(220, 165, 50, 0.35); }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme]) .dm-block.ra-dim p, :root:not([data-theme]) .dm-block.ra-dim p em { color: rgba(40, 28, 14, 0.4); }
+    :root:not([data-theme]) ::highlight(ra-done) { color: rgb(40, 28, 14); }
+    :root:not([data-theme]) ::highlight(ra-now)  { color: rgb(20, 12, 4); background-color: rgba(220, 165, 50, 0.35); }
+  }
+
   /* Markdown tables inside narration */
   .dm-block table.dm-table {
     width: 100%;
@@ -4795,6 +4811,14 @@ function _releaseHeld(durSec) {
   clearTimeout(_heldTimer);
   const items = _heldItems; _heldItems = [];
   const n = items.filter(i => typeof i === 'string').length || 1;
+  if (durSec && _raShowsAllAtOnce() && !document.hidden) {
+    // Read-along by sentence or word: the whole passage is on screen when the voice starts, and the part being
+    // read lights up. Nothing is paced, so the typing speed the user chose stays as it is.
+    if (_turn) _turn.phase = 'run';
+    for (const it of items) charQueue.push(it);
+    _flushWhileHidden();
+    return;
+  }
   if (durSec && charDelay > 0 && !document.hidden) {
     if (_userCharDelay === null) _userCharDelay = charDelay;
     charDelay = Math.max(8, Math.min(90, Math.round(durSec * 1000 / n)));
@@ -4981,8 +5005,11 @@ if (document.readyState === 'loading') {
 
 function flushNewBlock() {
   // Finalise the current block and start a fresh one next time
+  // The cursor is the last paragraph itself: drop it only when it is the empty one a trailing newline leaves behind.
+  // Text without that newline (the read-along flush) must keep its last line.
   if (currentCursor && currentCursor.parentNode) {
-    currentCursor.parentNode.removeChild(currentCursor);
+    if (currentCursor.textContent.trim()) currentCursor.classList.remove('typing-cursor');
+    else currentCursor.parentNode.removeChild(currentCursor);
     currentCursor = null;
   }
   // Add a soft divider if there was content
@@ -8007,6 +8034,7 @@ function _ttsStopActive() {
     const st = _ttsActiveStatusBlock._ttsStatusEl.dataset.state;
     if (st === 'gen' || st === 'play' || st === 'fallback') _ttsSetStatus(_ttsActiveStatusBlock, 'idle', 'stopped');
   }
+  _raStop();
   if (_ttsActiveSource) {
     try { _ttsActiveSource.stop(); } catch (_) {}
     _ttsActiveSource = null;
@@ -8209,6 +8237,7 @@ async function _ttsPlayBlock(btn, blockEl, opts) {
 
     source.onended = () => {
       if (_ttsActiveSource === source) {
+        _raStop();
         _ttsSetStatus(blockEl, 'done', 'done ' + _ttsFmt(_dur) + _ttsTag(blockEl), 1);
         if (blockEl._syncHook) _turnVoiceEnded();
         _ttsActiveSource = null;
@@ -8220,6 +8249,7 @@ async function _ttsPlayBlock(btn, blockEl, opts) {
     };
     if (blockEl._syncHook) blockEl._syncHook(_dur, ctx);   // text starts with the voice
     source.start(0);
+    _raStart(blockEl, _dur, ctx, _t0);                      // read-along: light up what is being read
   } catch (err) {
     if (blockEl._syncFail) blockEl._syncFail();
     _ttsSetStatus(blockEl, 'err', _ttsErrText(err) + (force ? ' - press Retry to try again' : ' - retries on next block'));
@@ -8296,6 +8326,169 @@ function _addTtsBar(blockEl, noAutoNarrate) {
     // Defer one tick so the bar is in the DOM before triggering the click path
     setTimeout(() => _ttsPlayBlock(playBtn, blockEl), 0);
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// READ-ALONG: the text lights up while the narrator reads it
+// Settings > Read-along: 'sentence' (default: the whole passage is on screen at
+// once, a little dimmed, and the sentence being read lights up), 'word' (the
+// same, word by word), 'typewriter' (the text types in the voice's tempo, as
+// before, and the sentence being read lights up) or 'off'.
+//
+// The voice returns one clip and no word timings, so where the narrator is gets
+// worked out from the clip's length: every letter counts the same, and the end
+// of a sentence or a comma adds the pause the voice makes there. Sentences stay
+// in step this way; single words can be a fraction early or late.
+// ═══════════════════════════════════════════════════════════════════
+// -- read-along timing (pure; driven by tests/test_read_along.py through node) --
+const _RA_PAUSE_END = 7;     // letters' worth of pause after . ! ? …
+const _RA_PAUSE_MID = 3;     // after , ; : and dashes
+
+// Sentences or words of `text` as [{s, e}] (character offsets, e exclusive).
+function _raUnits(text, mode) {
+  const out = [];
+  const re = mode === 'word'
+    ? /\S+/g
+    : /[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)/g;
+  let m;
+  while ((m = re.exec(text))) {
+    let s = m.index, e = s + m[0].length;
+    while (s < e && /\s/.test(text[s])) s++;
+    while (e > s && /\s/.test(text[e - 1])) e--;
+    if (e > s) out.push({ s, e });
+    if (!m[0].length) re.lastIndex++;
+  }
+  return out;
+}
+
+// For each unit, the fraction of the clip at which it ends.
+function _raTimeline(text, units) {
+  const w = units.map(u => {
+    const t = text.slice(u.s, u.e);
+    const letters = (t.match(/[\p{L}\p{N}]/gu) || []).length || 1;
+    const last = t.replace(/["'”’)\]]+$/, '').slice(-1);
+    const pause = /[.!?…]/.test(last) ? _RA_PAUSE_END : /[,;:—–-]/.test(last) ? _RA_PAUSE_MID : 0;
+    return letters + pause;
+  });
+  const total = w.reduce((a, b) => a + b, 0) || 1;
+  let acc = 0;
+  return w.map(x => (acc += x) / total);
+}
+
+// Which unit is being read at `frac` (0..1) of the clip.
+function _raIndexAt(timeline, frac) {
+  if (!timeline.length) return -1;
+  for (let i = 0; i < timeline.length; i++) if (frac < timeline[i]) return i;
+  return timeline.length - 1;
+}
+// -- end read-along timing --
+
+let _ra = null;          // { audioBlock, block, mode, dur, t0, ctx, timer, last }
+const _RA_MODES = ['sentence', 'word', 'typewriter', 'off'];
+function _raMode() {
+  const m = window._DISPLAY && window._DISPLAY.read_along;
+  return _RA_MODES.includes(m) ? m : 'sentence';
+}
+const _RA_OK = typeof CSS !== 'undefined' && !!CSS.highlights && typeof Highlight === 'function';
+// Sentence and word mode put the whole passage on screen when the voice starts.
+function _raShowsAllAtOnce() { return _RA_OK && (_raMode() === 'sentence' || _raMode() === 'word'); }
+
+// The story text of a block as one string, with a map back to its text nodes.
+function _raCollect(block) {
+  const nodes = [];
+  let full = '', lastP = null;
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => (n.parentElement && n.parentElement.closest('.tts-bar, .tts-status, .nl-label, .block-badge'))
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  let n;
+  while ((n = walker.nextNode())) {
+    const p = n.parentElement && n.parentElement.closest('p, td, th, li');
+    if (full && p !== lastP) full += ' ';          // a new paragraph is a word break
+    lastP = p;
+    nodes.push({ node: n, start: full.length });
+    full += n.data;
+  }
+  return { full, nodes };
+}
+function _raPoint(map, off, atEnd) {
+  const ns = map.nodes;
+  for (let i = 0; i < ns.length; i++) {
+    const a = ns[i], len = a.node.data.length;
+    if (off < a.start) return { node: a.node, offset: 0 };                     // fell in a paragraph gap
+    if (off < a.start + len || (atEnd && off === a.start + len)) return { node: a.node, offset: off - a.start };
+  }
+  const z = ns[ns.length - 1];
+  return { node: z.node, offset: z.node.data.length };
+}
+function _raRange(map, s, e) {
+  const r = document.createRange();
+  const a = _raPoint(map, s, false), b = _raPoint(map, e, true);
+  r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset);
+  return r;
+}
+
+function _raTargetBlock(audioBlock) {
+  if (audioBlock.isConnected) return audioBlock;
+  const st = audioBlock._ttsStatusEl;
+  if (st && st._block && st._block !== audioBlock && st._block.isConnected) return st._block;
+  return (currentEl && currentEl.isConnected) ? currentEl : null;   // voiced on arrival: the block it is typing into
+}
+
+function _raStart(audioBlock, dur, ctx, t0) {
+  _raStop();
+  const mode = _raMode();
+  if (!_RA_OK || mode === 'off' || !(dur > 0)) return;
+  _ra = { audioBlock, block: null, mode, dur, t0, ctx, last: '' };
+  _ra.timer = setInterval(_raTick, 90);
+  _raTick();
+}
+
+function _raTick() {
+  const ra = _ra; if (!ra) return;
+  if (!ra.block || !ra.block.isConnected) {
+    ra.block = _raTargetBlock(ra.audioBlock);
+    if (!ra.block) return;
+    if (ra.mode !== 'typewriter') ra.block.classList.add('ra-dim');
+  }
+  const map = _raCollect(ra.block);
+  if (!map.nodes.length) return;
+  const unitMode = ra.mode === 'word' ? 'word' : 'sentence';
+  const units = _raUnits(map.full, unitMode);
+  if (!units.length) return;
+  // Timings come from the whole passage; while the typewriter is still writing, only what is shown can light up.
+  const frac = Math.min(1, Math.max(0, (ra.ctx.currentTime - ra.t0) / ra.dur));
+  const i = _raIndexAt(_raTimeline(map.full, units), frac);
+  if (i < 0) return;
+  const key = i + ':' + map.full.length;
+  if (key === ra.last) return;
+  ra.last = key;
+  const u = units[i];
+  const now = _raRange(map, u.s, u.e);
+  CSS.highlights.set('ra-now', new Highlight(now));
+  if (ra.mode !== 'typewriter' && u.s > 0) CSS.highlights.set('ra-done', new Highlight(_raRange(map, 0, u.s)));
+  else CSS.highlights.delete('ra-done');
+  _raKeepInView(now);
+}
+
+// The whole passage arrives at once, so follow the voice down the page (unless the reader scrolled away).
+function _raKeepInView(range) {
+  if (typeof userScrolledUp !== 'undefined' && userScrolledUp) return;
+  const box = textScroll.getBoundingClientRect(), r = range.getBoundingClientRect();
+  if (!r.height) return;
+  const pb = parseFloat(getComputedStyle(textScroll).paddingBottom) || 0;
+  const bottom = box.bottom - pb - 16;
+  if (r.bottom > bottom || r.top < box.top + 8) {
+    textScroll.scrollTo({ top: textScroll.scrollTop + (r.top - box.top) - (box.height - pb) * 0.3, behavior: 'smooth' });
+  }
+}
+
+function _raStop() {
+  if (!_ra) return;
+  clearInterval(_ra.timer);
+  if (_ra.block) _ra.block.classList.remove('ra-dim');
+  _ra = null;
+  if (_RA_OK) { CSS.highlights.delete('ra-now'); CSS.highlights.delete('ra-done'); }
 }
 
 // ═══════════════════════════════════════════════════════════════════
