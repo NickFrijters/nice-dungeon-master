@@ -3581,7 +3581,7 @@ def stats():
         if "npcs" in data:
             _current_stats["npcs"] = [
                 {"name": str(n.get("name", ""))[:60], "role": str(n.get("role", ""))[:80],
-                 "disposition": str(n.get("disposition", ""))[:30]}
+                 "disposition": str(n.get("disposition", ""))[:30], "image": str(n.get("image", ""))[:120]}
                 for n in (data["npcs"] or []) if isinstance(n, dict) and n.get("name")][:12]
 
         current = dict(_current_stats)
@@ -4338,6 +4338,111 @@ def ready_input():
         _check_auto_trigger()
 
     return "", 204
+
+
+# ── Bookkeeping the display does itself, so the DM only writes the story ─────────────────────────────────────
+_staged_board = None          # a battle board prepared while the party is still in the story; shown by /combat/start
+
+
+def _same_name(a, b) -> bool:
+    return str(a or "").strip().lower() == str(b or "").strip().lower()
+
+
+def _post_stats(payload: dict) -> bool:
+    try:
+        with app.test_client() as c:
+            return c.post("/stats", json=payload, headers={"X-DND-Token": _lan_token or ""}).status_code < 300
+    except Exception:
+        return False
+
+
+@app.route("/turn/next", methods=["POST"])
+def turn_next():
+    """Advance to the next creature in the initiative order (round + 1 when it wraps); defeated enemies are skipped."""
+    if not _token_ok():
+        return "Forbidden", 403
+    to = _current_stats.get("turn_order") or {}
+    order = to.get("order") or []
+    if not order:
+        return jsonify({"error": "no turn order"}), 409
+    enemies = {str(e.get("name", "")).lower(): e for e in ((_current_stats.get("combat") or {}).get("enemies") or [])}
+    cur = to.get("current")
+    idx = next((i for i, n in enumerate(order) if _same_name(n, cur)), -1)
+    rnd = int(to.get("round") or 1)
+    for step in range(1, len(order) + 1):
+        j = (idx + step) % len(order)
+        e = enemies.get(str(order[j]).lower())
+        if e is not None and e.get("hp") == 0:
+            continue                                   # a defeated enemy takes no turn
+        if idx >= 0 and j <= idx:
+            rnd += 1
+        nxt = order[j]
+        break
+    else:
+        return jsonify({"error": "nobody left to act"}), 409
+    _post_stats({"turn_order": {"order": order, "current": nxt, "round": rnd}})
+    return jsonify({"current": nxt, "round": rnd}), 200
+
+
+@app.route("/combat/hp", methods=["POST"])
+def combat_hp():
+    """Change HP by an amount: {"changes": [{"name": "Kobold 1", "delta": -3}]}. The display keeps the numbers."""
+    if not _token_ok():
+        return "Forbidden", 403
+    data = request.get_json(silent=True) or {}
+    done = []
+    for ch in (data.get("changes") or [])[:12]:
+        if not isinstance(ch, dict):
+            continue
+        name, delta = ch.get("name"), int(ch.get("delta") or 0)
+        pc = next((p for p in (_current_stats.get("players") or []) if _same_name(p.get("name"), name)), None)
+        if pc is not None:
+            hp = pc.get("hp") or {}
+            mx = int(hp.get("max") or 0)
+            cur = max(0, min(mx or 10**6, int(hp.get("current") or 0) + delta))
+            _post_stats({"players": [{"name": pc["name"], "hp": {"current": cur, "max": mx}}]})
+            done.append({"name": pc["name"], "hp": cur, "max": mx})
+            continue
+        en = next((e for e in ((_current_stats.get("combat") or {}).get("enemies") or []) if _same_name(e.get("name"), name)), None)
+        if en is not None:
+            mx = int(en.get("max") or 0)
+            cur = max(0, min(mx or 10**6, int(en.get("hp") or 0) + delta))
+            _post_stats({"combat_patch": {"enemies": [{"name": en["name"], "hp": cur}]}})
+            done.append({"name": en["name"], "hp": cur, "max": mx})
+        else:
+            done.append({"name": name, "error": "not found"})
+    return jsonify({"changes": done}), 200
+
+
+@app.route("/combat/stage", methods=["POST"])
+def combat_stage():
+    """Prepare the next fight's board while the party is still in the story. Nothing shows until /combat/start."""
+    global _staged_board
+    if not _token_ok():
+        return "Forbidden", 403
+    data = request.get_json(silent=True) or {}
+    board = data.get("combat")
+    _staged_board = board if isinstance(board, dict) and board else None
+    return jsonify({"staged": bool(_staged_board)}), 200
+
+
+@app.route("/combat/start", methods=["POST"])
+def combat_start():
+    """Show the staged board with the initiative order: {"order": ["Dagna", "Goblin 1", ...], "round": 1}."""
+    global _staged_board
+    if not _token_ok():
+        return "Forbidden", 403
+    data = request.get_json(silent=True) or {}
+    order = [str(n) for n in (data.get("order") or []) if n]
+    if not order:
+        return jsonify({"error": "order is required"}), 400
+    payload = {"turn_order": {"order": order, "current": data.get("current") or order[0], "round": int(data.get("round") or 1)}}
+    if _staged_board:
+        payload["combat"] = _staged_board
+    ok = _post_stats(payload)
+    had = bool(_staged_board)
+    _staged_board = None
+    return jsonify({"started": ok, "used_staged_board": had, "current": payload["turn_order"]["current"]}), 200
 
 
 @app.route("/combat/close", methods=["POST"])

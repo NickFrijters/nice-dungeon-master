@@ -181,6 +181,17 @@ def _patch_board(enemy_hp, moves, removes):
         timeout=10, context=send._SSL_CTX)
 
 
+def _post_json(path, body):
+    import json
+    import urllib.request
+    token = send._read_token()
+    r = urllib.request.urlopen(urllib.request.Request(
+        send.BASE_URL + path, data=json.dumps(body).encode(), method="POST",
+        headers={"Content-Type": "application/json", **({"X-DND-Token": token} if token else {})}),
+        timeout=10, context=send._SSL_CTX)
+    return json.loads(r.read().decode() or "{}")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-c", "--campaign")
@@ -200,6 +211,10 @@ def main(argv=None) -> int:
     ap.add_argument("--move", action="append", default=[], metavar="NAME:C7", help="a token's new square on the board (column letter + row number)")
     ap.add_argument("--remove-token", action="append", default=[], metavar="NAME", help="take a defeated creature's token off the board")
     ap.add_argument("--end-combat", action="store_true", help="the fight is over: clear the battle board and the turn order")
+    ap.add_argument("--next-turn", action="store_true", help="the display moves to the next creature in the order (round + 1 on a wrap, defeated enemies skipped)")
+    ap.add_argument("--hp-delta", action="append", default=[], metavar="NAME:-3", help="change HP by an amount (the display keeps the numbers); prints the new HP")
+    ap.add_argument("--stage-combat", metavar="JSON", help="prepare the next fight's board now (same JSON as --combat); it shows with --start-combat")
+    ap.add_argument("--start-combat", metavar="NAMES", help='show the staged board: "Dagna,Goblin 1,Milo" = the initiative order, first to act first')
     ap.add_argument("--resist", choices=["half", "double"], help="target resists (half damage, rounded down) or is vulnerable (double)")
     ap.add_argument("--pause", metavar="NEXT", help='beat by beat: show a Continue button ("Next: the kobolds attack") '
                                                      'and, with --wait, go on only when the table presses it')
@@ -222,6 +237,28 @@ def main(argv=None) -> int:
             print(f"turn.py: roll failed: {e}", file=sys.stderr)
             return 2
 
+    notes = []
+    try:
+        if a.stage_combat:
+            import json
+            _post_json("/combat/stage", {"combat": json.loads(a.stage_combat)})
+        if a.start_combat:
+            r = _post_json("/combat/start", {"order": [n.strip() for n in a.start_combat.split(",") if n.strip()]})
+            notes.append(f"COMBAT started, {r.get('current')} acts first" + (" (staged board shown)" if r.get("used_staged_board") else " (no staged board)"))
+        if a.hp_delta:
+            changes = []
+            for spec in a.hp_delta:
+                name, _, d = spec.rpartition(":")
+                changes.append({"name": name.strip(), "delta": int(d)})
+            for c in _post_json("/combat/hp", {"changes": changes}).get("changes", []):
+                notes.append(f"HP {c['name']} {c['hp']}/{c['max']}" if "hp" in c else f"HP {c['name']}: not found")
+        if a.next_turn:
+            r = _post_json("/turn/next", {})
+            notes.append(f"TURN {r.get('current')} (round {r.get('round')})")
+    except Exception as e:
+        print(f"turn.py: board bookkeeping failed: {e}", file=sys.stderr)
+    for n in notes:
+        print(n, flush=True)
     if a.end_combat:
         old_argv = sys.argv
         sys.argv = ["push_stats.py", "--combat", "{}", "--turn-clear"]

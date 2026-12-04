@@ -216,5 +216,17 @@ class DayNightTest(unittest.TestCase):
         self.assertIn("ov.style.maskComposite = 'intersect';", h)
 
 
+class PortraitsTest(unittest.TestCase):
+    def test_wiring(self):
+        h = (D / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function _npcAvatar(name, image, disposition, role)", h)
+        self.assertIn("item.appendChild(_npcAvatar(n.name, n.image, n.disposition, n.role));", h)
+        a = h.index("function _renderNPCBlockNow"); b = h.index("function ", a + 10)
+        self.assertIn("_npcAvatar(name, inf.image", h[a:b])                                   # in the NPC speech block, not another block
+        self.assertIn('id="portrait-big"', h)
+        app = (D / "dnd-display-app.py").read_text(encoding="utf-8")
+        self.assertIn('"image": str(n.get("image", ""))[:120]', app)
+
+
 if __name__ == "__main__":
     unittest.main()
