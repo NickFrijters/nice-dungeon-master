@@ -10,6 +10,16 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.63.0] — 2026-12-04 — combat at a glance
+
+### Added
+- **Who acts now and who is next:** the initiative bar shows a disc per creature (green party, red enemies), a gold **Now** tag on whoever's turn it is and a **Next** tag on who follows (defeated enemies skipped). Defeated enemies show a skull and **Defeated**; a party member at 0 HP pulses red with **Dying**. HP bars turn amber (party) or dark red (enemies) once someone is bloodied (half HP or less).
+- **Turn banner:** when the turn passes, a banner sweeps across the battle map with the name of who acts and what to do ("drag your token, pick an attack or spell, then press GO"; "The DM moves Goblin Boss" on an enemy turn). A new round says **Round 3**; the start of a fight says **Battle!**. Not shown again when a screen is reloaded, and calm with reduced motion.
+- **Aiming on the map:** after picking a weapon or spell, a line runs from the attacker to the creature under the pointer with the distance and a verdict: **in range** (green), **long range: disadvantage** or **enemy next to you: disadvantage** (amber), **out of range / out of reach** (red); cover is shown too. Every creature is ringed green, amber or faded before you click. An out-of-range click is refused with a short note ("Drag your token closer first.") instead of sending an impossible attack. Ranges come from the sheet's own note (e.g. `80/320`) or the SRD (bows, thrown weapons, reach weapons, every spell's range, touch = 5 ft); unknown attacks are never blocked. Measured from where the token will stand after a planned move.
+- **Area spells:** Fireball, Shatter, Sleep, Web, Hypnotic Pattern and about 40 more show their area under the pointer (a glowing circle for spheres, cones and lines from the caster, Thunderwave's cube next to the caster, Spirit Guardians around them). Creatures caught are ringed (foes red, friends dashed gold, with "2 foes, 1 friend!"), a spot beyond the range is greyed out and refused. Clicking places it: `Casts Fireball at K4 (20-ft radius): catches Goblin 1, Goblin Boss and Dagna (a friend!).`
+- **Fight log:** the line under the battle map shows the last hits, heals and who fell, newest first (`Joris → Goblin Boss −12`, `Dagna fells Goblin 3`). The display keeps it from the HP the DM pushes and credits it to whoever's turn it was; saved with the campaign.
+- **Victory screen:** when the fight ends, every screen shows **Victory!** (or **Defeat** / **The fight is over** when the party fled or talked their way out) with the rounds, foes defeated, minutes at the table and a card per hero: damage dealt, foes felled, healing, damage taken, and a **Hero of the fight**. Closes with a button, a click outside, or after 30 seconds.
+
 ## [2.60.0] — 2026-12-04 — read-along text
 
 ### Added

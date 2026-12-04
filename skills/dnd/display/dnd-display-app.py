@@ -1182,7 +1182,7 @@ _stats_lock = threading.Lock()
 # input). Lives in the campaign folder as display_state.json, so it survives the
 # display being restarted, a crash, and Save & exit followed by loading again.
 STATE_NAME = "display_state.json"
-_DISPLAY_KEYS = ("npcs", "combat", "quests", "factions", "world_time", "turn_order", "place")
+_DISPLAY_KEYS = ("npcs", "combat", "quests", "factions", "world_time", "turn_order", "place", "fight")
 _LIVE_PLAYER_KEYS = ("hp", "conditions", "spell_slots", "hit_dice", "effects",
                      "concentration", "inspiration", "milestones", "xp")
 _awaiting_restore = False     # set by /clear: do not overwrite the campaign copy until it was read
@@ -1329,7 +1329,7 @@ def _restore_campaign_display(name: str, data: dict) -> None:
         # A fight the display remembers but the campaign's notes say is over (a combat that was never cleared) must not
         # open the combat screen on load.
         if _state_md_combat(name) is False:
-            for k in ("combat", "turn_order"):
+            for k in ("combat", "turn_order", "fight"):
                 if k not in data:
                     _current_stats.pop(k, None)
         try:
@@ -3395,7 +3395,10 @@ def stats():
     _effect_expire_events: list[dict] = []
     with _stats_lock:
         _was_empty = not _current_stats.get("players")
+    _fight_over = None
     with _stats_lock:
+        _hp_before = _hp_table(_current_stats)            # for the fight log: what changed with this push
+        _to_before = dict(_current_stats.get("turn_order") or {})
         if "players" in data:
             # replace_players=true wipes the list first — used on campaign load
             if data.get("replace_players"):
@@ -3631,6 +3634,14 @@ def stats():
                  "disposition": str(n.get("disposition", ""))[:30], "image": str(n.get("image", ""))[:120]}
                 for n in (data["npcs"] or []) if isinstance(n, dict) and n.get("name")][:12]
 
+        if not data.get("replace_players"):            # a campaign (re)load is not a blow struck
+            try:
+                _fight_over = _fight_track(_current_stats, _hp_before, _to_before)
+            except Exception as e:
+                print(f"_fight_track: {e}", file=sys.stderr)
+        elif not ((_current_stats.get("turn_order") or {}).get("order")):
+            _current_stats.pop("fight", None)
+
         current = dict(_current_stats)
 
     # autorun_waiting / autorun_cycle — display-only signals, not stored in stats
@@ -3714,6 +3725,8 @@ def stats():
 
     _persist_stats()
     _broadcast({"stats": current})
+    if _fight_over:
+        _broadcast({"fight_over": _fight_over})       # the victory screen on every display
     # Broadcast any round-based effect expiries after the stats update
     for evt in _effect_expire_events:
         _broadcast({"effect_expired": evt})
@@ -4508,6 +4521,206 @@ def combat_close():
     except OSError:
         pass
     return "", 204
+
+
+# ── What a weapon or spell reaches on the battle map ─────────────────────────────────────────────────────────
+# Area spells (5e SRD): shape, size in feet, width (lines), and where the area starts: "self" = from the caster
+# (cones, lines, Thunderwave's cube), "aura" = around the caster and moving with them, "point" = anywhere in range.
+_AREA_SPELLS = {
+    "burning hands": ("cone", 15, 0, "self"), "color spray": ("cone", 15, 0, "self"), "cone of cold": ("cone", 60, 0, "self"),
+    "fear": ("cone", 30, 0, "self"), "prismatic spray": ("cone", 60, 0, "self"), "thunderwave": ("cube", 15, 0, "self"),
+    "lightning bolt": ("line", 100, 5, "self"), "sunbeam": ("line", 60, 5, "self"), "gust of wind": ("line", 60, 10, "self"),
+    "spirit guardians": ("sphere", 15, 0, "aura"), "destructive wave": ("sphere", 30, 0, "aura"),
+    "fireball": ("sphere", 20, 0, "point"), "delayed blast fireball": ("sphere", 20, 0, "point"), "shatter": ("sphere", 10, 0, "point"),
+    "sleep": ("sphere", 20, 0, "point"), "stinking cloud": ("sphere", 20, 0, "point"), "cloudkill": ("sphere", 20, 0, "point"),
+    "ice storm": ("sphere", 20, 0, "point"), "flame strike": ("sphere", 10, 0, "point"), "moonbeam": ("sphere", 5, 0, "point"),
+    "darkness": ("sphere", 15, 0, "point"), "fog cloud": ("sphere", 20, 0, "point"), "silence": ("sphere", 20, 0, "point"),
+    "spike growth": ("sphere", 20, 0, "point"), "sleet storm": ("sphere", 40, 0, "point"), "insect plague": ("sphere", 20, 0, "point"),
+    "incendiary cloud": ("sphere", 20, 0, "point"), "meteor swarm": ("sphere", 40, 0, "point"), "sunburst": ("sphere", 60, 0, "point"),
+    "circle of death": ("sphere", 60, 0, "point"), "freezing sphere": ("sphere", 60, 0, "point"), "confusion": ("sphere", 10, 0, "point"),
+    "calm emotions": ("sphere", 20, 0, "point"), "mass cure wounds": ("sphere", 30, 0, "point"), "mass healing word": ("sphere", 30, 0, "point"),
+    "call lightning": ("sphere", 5, 0, "point"), "evard's black tentacles": ("cube", 20, 0, "point"), "black tentacles": ("cube", 20, 0, "point"),
+    "faerie fire": ("cube", 20, 0, "point"), "hypnotic pattern": ("cube", 30, 0, "point"), "web": ("cube", 20, 0, "point"),
+    "entangle": ("cube", 20, 0, "point"), "grease": ("cube", 10, 0, "point"), "slow": ("cube", 40, 0, "point"),
+    "plant growth": ("sphere", 100, 0, "point"), "earthquake": ("sphere", 100, 0, "point"), "bless": None, "bane": None,
+}
+
+
+def _feet(text) -> "int | None":
+    """'150 feet' -> 150, 'Touch' -> 5, 'Self' -> 0, '1 mile' -> 5280; None when it says nothing about distance."""
+    t = str(text or "").strip().lower()
+    if not t:
+        return None
+    if t.startswith("touch"):
+        return 5
+    if t.startswith("self"):
+        return 0
+    m = re.match(r"(\d+)\s*(?:mile)", t)
+    if m:
+        return int(m.group(1)) * 5280
+    m = re.match(r"(\d+)\s*(?:feet|foot|ft)", t)
+    return int(m.group(1)) if m else None
+
+
+def _reach_of(name: str, kind: str = "", note: str = "") -> dict:
+    """How far an attack or spell reaches, for the target line on the map.
+
+    {"range": normal feet, "long": long range or None, "melee": bool, "area": {...} or None, "known": bool}
+    `note` is the sheet's own text for the attack ("Reach", "80/320 ft", "thrown 20/60"): it wins over the SRD.
+    """
+    out = {"range": None, "long": None, "melee": False, "area": None, "known": False}
+    base = re.sub(r"\(.*?\)|[+-]\d+", " ", str(name or "")).strip().lower()
+    base = re.sub(r"\s+", " ", base)
+    note_l = str(note or "").lower()
+    m = re.search(r"(\d+)\s*/\s*(\d+)", note_l)
+    if m:                                               # the sheet says it: 80/320
+        out.update(range=int(m.group(1)), long=int(m.group(2)), known=True,
+                   melee=("thrown" in note_l or "melee" in note_l))
+        if out["melee"]:
+            out["range"], out["long"] = 5, int(m.group(2))
+        return out
+    if kind == "spell":
+        a = _AREA_SPELLS.get(base)
+        if a:
+            out["area"] = {"shape": a[0], "size": a[1], "width": a[2] or None, "from": a[3]}
+        rec = None
+        if _SRD_AVAILABLE and _lookup is not None:
+            try:
+                rec = _lookup.lookup_record(base, category="spell")
+            except Exception:
+                rec = None
+        if rec and str(rec.get("name", "")).strip().lower() == base:
+            ft = _feet(rec.get("range"))
+            if ft is not None:
+                out["range"], out["known"] = ft, True
+                out["melee"] = ft <= 5
+        return out
+    # a weapon (or a monster attack typed on a sheet)
+    rec = None
+    if _SRD_AVAILABLE and _lookup is not None:
+        try:
+            rec = _lookup.lookup_record(base, category="equipment")
+        except Exception:
+            rec = None
+    rname = str((rec or {}).get("name", "")).strip().lower()
+    if rec and rname and (rname == base or rname in base) and str(rec.get("category", "")).lower() == "weapon":
+        props = [str(p).lower() for p in (rec.get("properties") or [])]
+        rng = re.match(r"(\d+)\s*/\s*(\d+)", str(rec.get("range", "")))
+        thr = re.match(r"(\d+)\s*/\s*(\d+)", str(rec.get("throw_range", "")))
+        if rng:                                         # bows and crossbows: 150/600
+            out.update(range=int(rng.group(1)), long=int(rng.group(2)), known=True)
+        else:
+            out.update(range=10 if "reach" in props else 5, melee=True, known=True)
+            if thr:                                     # a handaxe can also be thrown: 20/60
+                out["long"] = int(thr.group(2))
+                out["thrown"] = int(thr.group(1))
+        return out
+    if "reach" in note_l:
+        out.update(range=10, melee=True, known=True)
+    elif re.search(r"\b(unarmed|fist|punch|claw|bite|slam|sword|axe|mace|club|hammer|spear|dagger|staff)\b", base):
+        out.update(range=5, melee=True, known=True)
+    return out
+
+
+@app.route("/combat/reach")
+def combat_reach():
+    """Ranges for the attacks and spells of the character whose turn it is: ?kind=attack&name=Longbow&note=..."""
+    items = []
+    for i, nm in enumerate(request.args.getlist("name")[:40]):
+        kinds = request.args.getlist("kind")
+        notes = request.args.getlist("note")
+        kind = kinds[i] if i < len(kinds) else ""
+        note = notes[i] if i < len(notes) else ""
+        items.append({"name": nm[:80], **_reach_of(nm[:80], kind, note[:120])})
+    return jsonify({"items": items})
+
+
+# ── The fight log: who hit whom for how much, kept by the display from the HP the DM pushes ──────────────────
+def _hp_table(stats: dict) -> dict:
+    """name -> (hp, max, side) for everyone in the fight: party, allies and enemies."""
+    out = {}
+    for p in stats.get("players") or []:
+        hp = p.get("hp") or {}
+        if p.get("name") and isinstance(hp, dict) and hp.get("current") is not None:
+            try:
+                out[p["name"]] = (int(hp.get("current")), int(hp.get("max") or 0), "pc")
+            except (TypeError, ValueError):
+                pass
+    cb = stats.get("combat") or {}
+    for key, side in (("allies", "pc"), ("enemies", "enemy")):
+        for e in cb.get(key) or []:
+            if e.get("name") and e.get("hp") is not None:
+                out[e["name"]] = (int(e["hp"]), int(e.get("max") or 0), side)
+    return out
+
+
+def _fight_track(stats: dict, before: dict, old_to: dict) -> "dict | None":
+    """Update stats['fight'] from the HP change of one push. Returns the fight summary when the fight just ended.
+
+    The damage is credited to whoever's turn it was when the push came in (the DM pushes the HP of a turn, then
+    moves the turn on): a fair guess at the table, not a rules engine.
+    """
+    to = stats.get("turn_order") or {}
+    on = bool(isinstance(to, dict) and to.get("order"))
+    fight = stats.get("fight")
+    if on and not isinstance(fight, dict):
+        fight = stats["fight"] = {"started": _time.time(), "log": [], "tally": {}, "round": int(to.get("round") or 1),
+                                  "foes": {}}
+        before = _hp_table(stats)                       # the opening board is the starting point, not damage
+    if not isinstance(fight, dict):
+        return None
+    after = _hp_table(stats)
+    actor = str((old_to or {}).get("current") or to.get("current") or "")
+    rnd = int((old_to or {}).get("round") or to.get("round") or 1)
+    sides = {n: v[2] for n, v in after.items()}
+    actor_side = sides.get(actor) or ("enemy" if any(_same_name(actor, n) and s == "enemy" for n, s in sides.items()) else "pc")
+    tally = fight.setdefault("tally", {})
+    foes = fight.setdefault("foes", {})
+
+    def t(name):
+        return tally.setdefault(name, {"dealt": 0, "taken": 0, "healed": 0, "downs": 0})
+
+    for name, (hp, mx, side) in after.items():
+        if side == "enemy":
+            foes[name] = {"max": mx, "hp": hp}
+        prev = before.get(name)
+        if not prev or prev[0] == hp:
+            continue
+        delta = hp - prev[0]
+        ev = {"r": rnd, "a": actor, "t": name, "d": delta, "hp": hp, "max": mx, "side": side,
+              "k": "down" if hp == 0 and prev[0] > 0 else ("up" if prev[0] == 0 and hp > 0 else ("hit" if delta < 0 else "heal"))}
+        fight["log"] = (fight.get("log") or [])[-59:] + [ev]
+        if delta < 0:
+            if side == "pc":
+                t(name)["taken"] += -delta
+            if actor and side != actor_side and actor != name:
+                t(actor)["dealt"] += min(-delta, prev[0])
+                if ev["k"] == "down":
+                    t(actor)["downs"] += 1
+        elif actor and side == actor_side:
+            t(actor)["healed"] += delta
+    fight["round"] = max(int(fight.get("round") or 1), int(to.get("round") or 1) if on else 0)
+    if on:
+        return None
+    # The fight is over (the turn order was cleared): sum it up for the victory screen.
+    stats.pop("fight", None)
+    enemies = {n: v for n, v in fight.get("foes", {}).items()}
+    party = [n for n, v in _hp_table({"players": stats.get("players")}).items()]
+    beaten = sorted(n for n, v in enemies.items() if v.get("hp") == 0)
+    party_up = [n for n in party if (after.get(n) or before.get(n) or (1,))[0] > 0]
+    outcome = "victory" if enemies and len(beaten) == len(enemies) else ("defeat" if party and not party_up else "over")
+    heroes = []
+    for n in party + [k for k in tally if k not in party and sides.get(k) != "enemy" and k not in enemies]:
+        s = tally.get(n) or {"dealt": 0, "taken": 0, "healed": 0, "downs": 0}
+        heroes.append({"name": n, **s})
+    mvp = max(heroes, key=lambda h: (h["dealt"] + h["healed"], h["downs"]), default=None)
+    summary = {"outcome": outcome, "rounds": max(1, int(fight.get("round") or 1)),
+               "seconds": int(_time.time() - float(fight.get("started") or _time.time())),
+               "defeated": beaten, "enemies": len(enemies), "heroes": heroes,
+               "mvp": mvp["name"] if mvp and (mvp["dealt"] + mvp["healed"]) > 0 else None,
+               "hits": len([e for e in fight.get("log") or [] if e.get("d", 0) < 0])}
+    stats["last_fight"] = {**summary, "at": _time.time()}
+    return summary if (fight.get("log") or enemies) else None
 
 
 @app.route("/party-input", methods=["POST"])
