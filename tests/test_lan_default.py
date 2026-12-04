@@ -20,6 +20,28 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(DISPLAY))
 
 
+def _real_bash():
+    """A bash that can read this repo's files, or None.
+
+    On Windows the first `bash` on PATH is often System32\\bash.exe, the WSL
+    launcher, which exits 1 when no Linux distro is installed (as on GitHub's
+    Windows runners). Git for Windows ships a real bash next to git, so use
+    that one there.
+    """
+    if os.name != "nt":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    if git:
+        root = Path(git).resolve().parent.parent  # ...\Git\cmd\git.exe -> ...\Git
+        for cand in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
+            if cand.is_file():
+                return str(cand)
+    found = shutil.which("bash")
+    if found and "system32" not in found.lower():
+        return found
+    return None
+
+
 class LauncherTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -37,9 +59,9 @@ class LauncherTest(unittest.TestCase):
         self.assertLess(i_py, self.sh.index("ipconfig getifaddr en0"))
         self.assertIn("On the TV / other devices open", self.sh)
 
-    @unittest.skipUnless(shutil.which("bash"), "bash not available")
+    @unittest.skipUnless(_real_bash(), "bash not available")
     def test_the_script_parses(self):
-        r = subprocess.run(["bash", "-n", str(DISPLAY / "start-display.sh")],
+        r = subprocess.run([_real_bash(), "-n", str(DISPLAY / "start-display.sh")],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
