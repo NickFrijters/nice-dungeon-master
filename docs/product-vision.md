@@ -66,7 +66,6 @@ A running adventure is either **Roleplay** or **Combat**. The screen switches au
 - FLAVOUR: Add ambient sounds to match with the background visuals.
 - ADDITION: In-adventure time of day tracking, this should also actually influence the adventure
 - IMAGES: These should all be replaced with self-made icons (made by you, Claude) instead of the current png's
-- INTERFACE: Build the character creation screen
 - IMAGES: A portrait for every player character too (NPC portraits are built).
 - INTERFACE: Read-along: the text that lights up while it is read aloud (interview first, see the TTS item above).
 - PERFORMANCE: Instant answer, details after: the DM sends a short first line at once and the rest while the table reads (extend what combat start already does to every turn).
