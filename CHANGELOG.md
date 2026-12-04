@@ -10,13 +10,18 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.59.0] — 2026-12-04 — read-along text
+## [2.60.0] — 2026-12-04 — read-along text
 
 ### Added
 - **Read-along:** while the narrator reads aloud, the part being read lights up. New **Read-along** setting (Settings > Language and sound, every screen): **Sentence by sentence** (default: the whole passage is on screen when the voice starts, a little dimmed, and the sentence being read lights up; read sentences return to full colour), **Word by word** (the same per word), **Typewriter + sentence** (the text types in the voice's tempo as before, and the sentence being read lights up) or **Off**. Works for live narration and for a block replayed with ▶. The position is worked out from the length of the voice clip (letters plus the pauses at full stops and commas), so sentences stay in step; single words can be a fraction early or late. The text keeps following the voice down the page unless a reader scrolled away. Drawn with the browser's highlight feature, so the story text itself is never changed; a browser without it shows the text as before.
 
 ### Fixed
 - Finishing a block no longer drops its last line when the text did not end with a newline (the cursor line was removed instead of only losing its cursor).
+
+## [2.59.0] — 2026-12-04 — end-of-session summary
+
+### Added
+- **End-of-session summary page:** at the end of an evening (`/dm:dnd end`, or Save & exit in the browser) the DM writes a page for the table: what happened, moments to remember, loose ends and a teaser for next time. Who got XP (and for what) comes from the award ledger and the party's level and XP from the sheets, so those are never guessed. One self-contained page per session in the campaign's `summaries/` folder (`scripts/session_summary.py`). The Main Menu shows a **Last session** button on each campaign that has one, and the page is at `/summary/<campaign>` for every device on the network, with **Share link**, **Save as file** (one HTML file to send to the friends) and **Print / PDF**.
 
 ## [2.58.0] — 2026-12-04 — NPC portraits, the display keeps the numbers, prepared fights
 

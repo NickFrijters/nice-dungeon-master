@@ -68,7 +68,6 @@ A running adventure is either **Roleplay** or **Combat**. The screen switches au
 - INTERFACE: Build the character creation screen
 - IMAGES: A portrait for every player character too (NPC portraits are built).
 - PERFORMANCE: Instant answer, details after: the DM sends a short first line at once and the rest while the table reads (extend what combat start already does to every turn).
-- ADDITION: End-of-session summary page: what happened, who got XP, loose ends. Shareable with the friends.
 
 ## Status
 - **v1 (done):** `/dm:dnd menu` starts the display. The Main Menu lists your campaigns, and clicking Load hands the request to Claude, who loads it and switches the browser to the play screen. "Manage characters" and "Settings" are placeholders.
