@@ -3138,6 +3138,16 @@ def beat_pause():
     return jsonify(info), 200
 
 
+@app.route("/dm-more", methods=["POST"])
+def dm_more():
+    """Instant answer, details after: the DM sent a first line and is writing the rest. Every screen shows
+    "the DM continues..." under that line (once it has been typed) until the next narration arrives."""
+    if not _token_ok():
+        return "Forbidden", 403
+    _broadcast({"dm_more": True})
+    return "", 204
+
+
 @app.route("/beat/continue", methods=["POST"])
 def beat_continue():
     """Somebody at the table pressed Continue: tell the DM to play the next beat."""
@@ -3859,13 +3869,11 @@ def tts_cached():
     if not _token_ok():
         return "Forbidden", 403
     data = request.get_json(silent=True) or {}
-    d = _tts.cache_dir()
     out = []
     langs = data.get("langs") or []
     for i, t in enumerate((data.get("texts") or [])[:100]):
-        t = str(t or "").strip()[: _tts.MAX_TEXT_CHARS].strip()
         lang = _tts.clean_lang(langs[i] if i < len(langs) else "en")
-        out.append(bool(t) and (d / f"{_tts.cache_key(t, lang=lang)}.pcm").is_file())
+        out.append(_tts.is_cached(str(t or ""), lang))
     return jsonify({"cached": out})
 
 
@@ -3896,6 +3904,49 @@ def tts_synthesize():
         return f"Local TTS failed: {e}", 502
     return Response(pcm, mimetype="audio/L16;codec=pcm;rate=24000",
                     headers={"Cache-Control": "no-store"})
+
+
+@app.route("/tts-stream", methods=["POST"])
+def tts_stream():
+    """Speak a narration block in pieces, so the voice starts after the first sentence instead of after the whole
+    block (the text on screen waits for the voice, so a long block used to keep the table waiting).
+
+    Body: {"text": str}
+    Response: for each piece, a 4-byte little-endian length and then that many bytes of 16-bit mono PCM at 24 kHz.
+    Header X-TTS-Pieces: the character count of every piece, so the page can estimate the whole length early.
+    The first piece is made before answering, so a failing voice still answers 502/503 like /tts. A later piece
+    that fails ends the stream: the page plays what it has. Every piece is cached like a /tts clip.
+    """
+    if _tts is None:
+        return "TTS module unavailable", 503
+    if not _token_ok():
+        return "Forbidden", 403
+    if not _rate_ok(request.remote_addr or "?"):
+        return "Rate limited", 429
+    data = request.get_json(silent=True) or {}
+    pieces = _tts.split_for_voice(data.get("text") or "")
+    if not pieces:
+        return "empty text", 400
+    if not _tts.available():
+        return "Local TTS is not installed (see README: Spoken narration)", 503
+    lang = data.get("lang")
+    try:
+        first = _tts.synthesize_strict(pieces[0], lang)
+    except _tts.TtsError as e:
+        return f"Local TTS failed: {e}", 502
+
+    def frames():
+        yield len(first).to_bytes(4, "little") + first
+        for piece in pieces[1:]:
+            try:
+                pcm = _tts.synthesize_strict(piece, lang)
+            except _tts.TtsError:
+                return
+            yield len(pcm).to_bytes(4, "little") + pcm
+
+    return Response(frames(), mimetype="application/octet-stream",
+                    headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
+                             "X-TTS-Pieces": ",".join(str(len(p)) for p in pieces)})
 
 
 @app.route("/audio/sfx/<name>")

@@ -582,6 +582,7 @@
     background: rgba(160, 120, 60, 0.55);
     animation: proc-pulse 1.2s ease-in-out infinite;
   }
+  #dm-processing-indicator .proc-label { margin-left: 6px; font-style: italic; font-size: .85em; opacity: .7; }
   #dm-processing-indicator .proc-dot:nth-child(2) { animation-delay: 0.2s; }
   #dm-processing-indicator .proc-dot:nth-child(3) { animation-delay: 0.4s; }
   @keyframes proc-pulse {
@@ -4801,6 +4802,15 @@ function _releaseHeld(durSec) {
   startTyping();
 }
 
+// The voice arrives in pieces, so its length is first an estimate: keep the text's pace in step as it improves.
+function _paceUpdate(durSec) {
+  if (!durSec) return;
+  if (_turn && _turn.voice) _turn.audioDur = durSec;
+  if (!_pace) return;
+  _pace.durMs = durSec * 1000 * 0.98;
+  if (_userCharDelay !== null) charDelay = Math.max(8, Math.min(90, Math.round(durSec * 1000 / _pace.n)));
+}
+
 // Hidden / occluded tabs get their timers throttled to ~1/s (or 1/min), which
 // stalls the typewriter for minutes and delays TTS (the bar is only added once a
 // block is finalised). Show text instantly there and still finalise the block.
@@ -5688,7 +5698,8 @@ function clearDisplay(then) {
   if (then) then();
 }
 
-function _showProcessingIndicator() {
+let _dmMoreTimer = null;   // waits for the first line to be on screen before "the DM continues" shows
+function _showProcessingIndicator(label) {
   _hideProcessingIndicator(); // clear any existing one first
   const el = document.createElement('div');
   el.id = 'dm-processing-indicator';
@@ -5697,13 +5708,33 @@ function _showProcessingIndicator() {
     dot.className = 'proc-dot';
     el.appendChild(dot);
   }
+  if (label) {
+    const l = document.createElement('span');
+    l.className = 'proc-label';
+    l.textContent = label;
+    el.appendChild(l);
+  }
   textContent.appendChild(el);
   scrollToBottom();
 }
 
 function _hideProcessingIndicator() {
+  clearInterval(_dmMoreTimer); _dmMoreTimer = null;
   const el = document.getElementById('dm-processing-indicator');
   if (el) el.remove();
+}
+
+// Instant answer, details after: the DM sent a first line and is still writing. Once that line is on screen
+// (typed, and not held for its voice), say that more is coming, so the table reads on instead of answering.
+function _dmMoreComing() {
+  _hideProcessingIndicator();
+  const t0 = Date.now();
+  _dmMoreTimer = setInterval(() => {
+    if (Date.now() - t0 > 120000) { _hideProcessingIndicator(); return; }   // never for ever
+    if (isTyping || charQueue.length || _heldItems.length) return;
+    clearInterval(_dmMoreTimer); _dmMoreTimer = null;
+    _showProcessingIndicator('the DM continues\u2026');
+  }, 200);
 }
 
 function handleIncomingText(text) {
@@ -5747,6 +5778,7 @@ function handleIncomingText(text) {
       if (_turn) { _turn.audioDur = dur; _turn.audioT0 = ctx.currentTime; _turn.audioEnded = false; }
       _releaseHeld(dur);
     };
+    blk._syncUpdate = dur => _paceUpdate(dur);
     blk._syncFail = () => _releaseHeld(null);
     _turnBegin(_nChars, true);
     _heldItems = _items;
@@ -8079,7 +8111,9 @@ async function _ttsPlayBlock(btn, blockEl, opts) {
   if (ctx.state !== 'running') { _ttsSoundLocked(btn, blockEl, text); return; }
 
   try {
-    const resp = await fetch('/tts', {
+    // The voice comes in pieces (/tts-stream): the first sentence is ready in a second or two and plays (and the
+    // text starts with it) while the server makes the rest. Each piece: 4-byte little-endian length + 16-bit PCM.
+    const resp = await fetch('/tts-stream', {
       method: 'POST',
       headers: _authHeaders(),
       body: JSON.stringify({ text }),
@@ -8089,29 +8123,71 @@ async function _ttsPlayBlock(btn, blockEl, opts) {
       try { e.body = await resp.text(); } catch (_) { e.body = ''; }
       throw e;
     }
-    const pcm = await resp.arrayBuffer();
-    if (!pcm.byteLength) throw new Error('TTS empty');
-    if (_ttsActivePlayBtn !== btn) return;          // stopped or replaced while loading
+    const pieceChars = (resp.headers.get('X-TTS-Pieces') || '').split(',').map(Number).filter(n => n > 0);
+    const totalChars = pieceChars.reduce((a, b) => a + b, 0);
+    const reader = resp.body.getReader();
+    let buf = new Uint8Array(0), want = -1;
+    const nextPiece = async () => {                 // the next piece's PCM bytes, or null at the end of the stream
+      for (;;) {
+        if (want < 0 && buf.length >= 4) { want = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0, true); buf = buf.slice(4); }
+        if (want >= 0 && buf.length >= want) { const p = buf.slice(0, want); buf = buf.slice(want); want = -1; return p; }
+        const { done, value } = await reader.read();
+        if (done) return null;
+        const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
+      }
+    };
+    const toBuffer = bytes => {
+      const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
+      const ab = ctx.createBuffer(1, Math.max(1, int16.length), 24000);
+      const ch = ab.getChannelData(0);
+      for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
+      return ab;
+    };
+
+    const firstBytes = await nextPiece();
+    if (!firstBytes || !firstBytes.byteLength) throw new Error('TTS empty');
+    if (_ttsActivePlayBtn !== btn) { try { reader.cancel(); } catch (_) {} return; }   // stopped or replaced while loading
 
     await resumeP;
     if (ctx.state === 'suspended') await ctx.resume();
 
-    const int16 = new Int16Array(pcm);
-    const audioBuffer = ctx.createBuffer(1, int16.length, 24000);
-    const ch = audioBuffer.getChannelData(0);
-    for (let i = 0; i < int16.length; i++) ch[i] = int16[i] / 32768.0;
+    const sources = [];
+    let stopped = false, streamDone = false;
+    const voice = {                                  // what _ttsStopActive stops: every piece, and the download
+      stop() { stopped = true; sources.forEach(s => { try { s.stop(); } catch (_) {} }); try { reader.cancel(); } catch (_) {} },
+    };
+    const first = toBuffer(firstBytes);
+    const _t0 = ctx.currentTime;
+    let nextAt = _t0 + first.duration, heard = first.duration, charsDone = pieceChars[0] || totalChars;
+    // The whole length, estimated from the pieces in so far (seconds per character), exact once all are in.
+    const estimate = () => streamDone || !totalChars || !charsDone ? heard : heard + (totalChars - charsDone) * heard / charsDone;
+    let _dur = estimate();
 
-    const source = ctx.createBufferSource();
-    source.buffer = audioBuffer;
-    source.connect(ctx.destination);
+    const finish = () => {
+      if (_ttsActiveSource !== voice) return;
+      _ttsSetStatus(blockEl, 'done', 'done ' + _ttsFmt(heard) + _ttsTag(blockEl), 1);
+      if (blockEl._syncHook) _turnVoiceEnded();
+      _ttsActiveSource = null;
+      if (_ttsActivePlayBtn === btn) {
+        _ttsSetIdle(btn);
+        _ttsActivePlayBtn = null;
+      }
+    };
+    const play = (ab, at) => {
+      const src = ctx.createBufferSource();
+      src.buffer = ab;
+      src.connect(ctx.destination);
+      src.start(Math.max(at, ctx.currentTime));
+      sources.push(src);
+      return src;
+    };
 
     btn.innerHTML = _SVG_STOP;
     btn.classList.remove('tts-loading');
     btn.classList.add('tts-playing');
     btn.setAttribute('aria-label', 'Stop narration');
-    _ttsActiveSource = source;
+    _ttsActiveSource = voice;
 
-    const _dur = audioBuffer.duration, _t0 = ctx.currentTime;
     _ttsSetStatus(blockEl, 'play', 'playing 0:00 / ' + _ttsFmt(_dur) + _ttsTag(blockEl), 0);
     blockEl._ttsStatusEl._tick = setInterval(() => {
       const el = blockEl._ttsStatusEl; if (!el) return;
@@ -8120,19 +8196,26 @@ async function _ttsPlayBlock(btn, blockEl, opts) {
       el.querySelector('.tts-st-fill').style.width = Math.round(cur / _dur * 100) + '%';
     }, 250);
 
-    source.onended = () => {
-      if (_ttsActiveSource === source) {
-        _ttsSetStatus(blockEl, 'done', 'done ' + _ttsFmt(_dur) + _ttsTag(blockEl), 1);
-        if (blockEl._syncHook) _turnVoiceEnded();
-        _ttsActiveSource = null;
-        if (_ttsActivePlayBtn === btn) {
-          _ttsSetIdle(btn);
-          _ttsActivePlayBtn = null;
-        }
-      }
-    };
+    let last = play(first, _t0);
     if (blockEl._syncHook) blockEl._syncHook(_dur, ctx);   // text starts with the voice
-    source.start(0);
+    // The other pieces, each queued right behind the one before while it plays.
+    for (let i = 1; !stopped; i++) {
+      const bytes = await nextPiece().catch(() => null);
+      if (stopped) return;
+      if (!bytes || !bytes.byteLength) break;
+      const ab = toBuffer(bytes);
+      last = play(ab, nextAt);
+      nextAt = Math.max(nextAt, ctx.currentTime) + ab.duration;
+      heard += ab.duration;
+      charsDone += pieceChars[i] || 0;
+      _dur = estimate();
+      if (blockEl._syncUpdate) blockEl._syncUpdate(_dur);   // the text keeps pace with the better estimate
+    }
+    streamDone = true;
+    _dur = heard = nextAt - _t0;
+    if (blockEl._syncUpdate) blockEl._syncUpdate(_dur);
+    if (ctx.currentTime >= nextAt) finish();
+    else last.onended = finish;
   } catch (err) {
     if (blockEl._syncFail) blockEl._syncFail();
     _ttsSetStatus(blockEl, 'err', _ttsErrText(err) + (force ? ' - press Retry to try again' : ' - retries on next block'));
@@ -9154,6 +9237,7 @@ function connect() {
     if (payload.queue_status !== undefined) {
       _renderQueueStatus(payload.queue_status);
     }
+    if (payload.dm_more) _dmMoreComing();
     if (payload.dm_processing) {
       _showProcessingIndicator();
       if (_turn) _turn.picked = true;
