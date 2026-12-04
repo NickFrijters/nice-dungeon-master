@@ -42,6 +42,9 @@
   .panel .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .panel .actions { margin-top:16px; display:flex; gap:10px; }
   .error { color:#e58a7a; min-height:1.2em; margin-top:10px; }
+  a.btn-link { color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 14px;
+    text-decoration:none; font-size:1rem; white-space:nowrap; }
+  a.btn-link:hover { border-color:var(--gold); color:var(--gold); }
   button.danger { background:transparent; color:#e58a7a; border:1px solid #6a3a32; padding:10px 14px; }
   button.danger:hover:not(:disabled) { border-color:#e58a7a; }
   button.danger.solid { background:#a8483a; color:#fff3ee; border-color:#a8483a; }
@@ -183,7 +186,15 @@ function render(data) {
     del.className = 'danger'; del.textContent = 'Delete'; del.title = 'Delete this campaign';
     del.disabled = waitingFor !== null;
     del.onclick = () => askDelete(card, c);
-    card.append(info, btn, del); box.appendChild(card);
+    card.append(info, btn);
+    if (c.summary) {   // the end-of-session summary page, to read back or share with the friends
+      const sum = document.createElement('a');
+      sum.className = 'btn-link'; sum.textContent = 'Last session';
+      sum.title = `Summary of session ${c.summary}: what happened, who got XP, loose ends`;
+      sum.href = '/summary/' + encodeURIComponent(c.name); sum.target = '_blank'; sum.rel = 'noopener';
+      card.appendChild(sum);
+    }
+    card.append(del); box.appendChild(card);
   }
 }
 

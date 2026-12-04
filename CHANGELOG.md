@@ -10,12 +10,17 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.59.0] — 2026-12-04 — Create a character
+## [2.60.0] — 2026-12-04 — Create a character
 
 ### Added
 - **Create a character:** a step-by-step screen in the app (Manage characters → **Create a character**, or **+ New character** next to a party): who (name, player, New or Experienced, which party, level), race or species, class, background, ability scores, skills, personality, and a review of the finished sheet. **New** players get short explanations, classes marked "easy start", scores already placed where the class needs them ("Recommended") and skills picked for them; **Experienced** players also get the standard array, point buy and 4d6 rolls, the full class details, and can pick their own spells. The campaign's ruleset decides the rules: 2014 race bonuses, or 2024 species with the background's +2/+1 (or +1/+1/+1) and origin feat.
 - The display writes a legal sheet itself (`scripts/character_builder.py`, on top of `character.py`): racial or background increases, HP (average above level 1, Dwarven Toughness), AC from the class's starting armor, saving throws, skills, attacks with the starting weapons, spell save DC, starting kit. It goes to the party and the roster, the Experience setting is saved, and an open game shows the character in the sidebar at once. A `[Menu]: character-created` line tells the DM to finish only what is still open (spells left to the DM, subclass above level 1, Expertise, the Character Pillar).
 - **Describe it, the DM builds it:** instead of the steps, type who the character is in a sentence or two; a `[Menu]: character-describe` line asks the DM to build a legal sheet from it.
+
+## [2.59.0] — 2026-12-04 — end-of-session summary
+
+### Added
+- **End-of-session summary page:** at the end of an evening (`/dm:dnd end`, or Save & exit in the browser) the DM writes a page for the table: what happened, moments to remember, loose ends and a teaser for next time. Who got XP (and for what) comes from the award ledger and the party's level and XP from the sheets, so those are never guessed. One self-contained page per session in the campaign's `summaries/` folder (`scripts/session_summary.py`). The Main Menu shows a **Last session** button on each campaign that has one, and the page is at `/summary/<campaign>` for every device on the network, with **Share link**, **Save as file** (one HTML file to send to the friends) and **Print / PDF**.
 
 ## [2.58.0] — 2026-12-04 — NPC portraits, the display keeps the numbers, prepared fights
 
