@@ -65,7 +65,7 @@ def get_state() -> dict:
 # ── Public event hooks ────────────────────────────────────────────────────────
 
 def on_scene_change(scene_name: str) -> None:
-    pass   # ambient removed — kept for API compatibility
+    pass   # the ambient sound is made in the browser (index.html, _amb*); kept for API compatibility
 
 
 def on_text(text: str) -> None:

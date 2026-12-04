@@ -76,6 +76,11 @@
     <div class="seg" data-key="narrator_voice"></div>
     <div class="seg" id="voice-samples"></div>
   </div>
+  <div class="row">
+    <div class="label">Read-along</div>
+    <div class="hint">While the narrator reads aloud, the part being read lights up. Sentence and Word show the whole passage at once; Typewriter writes it in the voice's tempo and lights up the sentence.</div>
+    <div class="seg" data-key="read_along"></div>
+  </div>
 
   <h2>Display (every screen)</h2>
   <div class="row">
@@ -110,6 +115,11 @@
     <div class="label">Sound effects</div>
     <div class="hint">Sounds triggered by the narration.</div>
     <div class="seg" data-key="sound_effects" data-bool="1"></div>
+  </div>
+  <div class="row">
+    <div class="label">Ambient sound</div>
+    <div class="hint">The quiet sound of the place on the play screen: the inn's chatter and fire, wind, rain, waves, birds by day and crickets at night. Softer while the narrator speaks.</div>
+    <div class="seg" data-key="ambient_sound"></div>
   </div>
   <div class="row">
     <div class="label">Roll on screen</div>
@@ -156,8 +166,10 @@ async function post(url, body) {
 }
 
 const VOICE_NAMES = {am_adam: 'Adam', am_fenrir: 'Fenrir', am_onyx: 'Onyx', bm_george: 'George (British)'};
+const CHOICE_NAMES = {sentence: 'Sentence by sentence', word: 'Word by word', typewriter: 'Typewriter + sentence'};
 function pretty(v) {
   if (VOICE_NAMES[v]) return VOICE_NAMES[v];
+  if (CHOICE_NAMES[v]) return CHOICE_NAMES[v];
   return v === true ? 'On' : v === false ? 'Off' : v.charAt(0).toUpperCase() + v.slice(1);
 }
 

@@ -884,6 +884,11 @@ def _clean(text: str) -> str:
 # ─── Scene detection ──────────────────────────────────────────────────────────
 
 _current_scene_name: str = "tavern"   # default — we start in the inn
+# False while "tavern" is only that default: the screen then shows no place name
+# and plays no ambient sound, because the story may well start somewhere else.
+# It turns True once the narration actually points at a scene (a switch, or the
+# inn itself), and the browser hears about the inn then (scene["confirmed"]).
+_scene_confirmed: bool = False
 _scene_buffer: list[str] = []
 _BUFFER_WINDOW = 20   # analyse last N cleaned chunks together
 
@@ -933,7 +938,7 @@ def _cached_keyword_pattern(keyword: str) -> "re.Pattern":
 
 
 def _detect_scene(text: str) -> Optional[dict]:
-    global _current_scene_name, _scene_buffer
+    global _current_scene_name, _scene_buffer, _scene_confirmed
 
     _scene_buffer.append(text.lower())
     if len(_scene_buffer) > _BUFFER_WINDOW:
@@ -954,6 +959,11 @@ def _detect_scene(text: str) -> Optional[dict]:
 
     best = max(scores, key=lambda k: scores[k])
     if best == _current_scene_name:
+        # The default inn, now really narrated: say so once, with the same
+        # evidence a challenger would need against an aged-out incumbent.
+        if not _scene_confirmed and scores[best] >= _SCENE_SWITCH_MARGIN + _SCENE_INCUMBENT_BONUS:
+            _scene_confirmed = True
+            return SCENES[best] | {"name": best, "confirmed": True}
         return None   # no change
     # `_current_scene_name` may not be in `scores` at all once its keywords
     # have scrolled out of the window -- that is the case the bonus is for.
@@ -962,7 +972,8 @@ def _detect_scene(text: str) -> Optional[dict]:
         return None
 
     _current_scene_name = best
-    return SCENES[best] | {"name": best}
+    _scene_confirmed = True
+    return SCENES[best] | {"name": best, "confirmed": True}
 
 
 # ─── SSE client registry ─────────────────────────────────────────────────────
@@ -1452,7 +1463,8 @@ def _display_settings() -> dict:
         return _settings.display_settings()
     except Exception:
         return {"theme": "dark", "skin": "vellum", "text_size": 0.75, "ui_size": 1.0, "type_speed": "normal",
-                "roll_on_screen": False, "sound_effects": True, "narration_audio": False}
+                "roll_on_screen": False, "sound_effects": True, "ambient_sound": "normal",
+                "narration_audio": False, "read_along": "sentence"}
 
 
 @app.route("/")
@@ -2819,7 +2831,9 @@ def settings_data():
                                 "theme": list(_settings.THEMES),
                                 "skin": list(_settings.SKINS),
                                 "type_speed": list(_settings.TYPE_SPEEDS),
+                                "read_along": list(_settings.READ_ALONG),
                                 "narrator_voice": list(_settings.NARRATOR_VOICES),
+                                "ambient_sound": list(_settings.AMBIENT_LEVELS),
                                 "text_size": {"min": _settings.TEXT_SIZE_MIN,
                                               "max": _settings.TEXT_SIZE_MAX,
                                               "step": _settings.TEXT_SIZE_STEP},
@@ -3777,11 +3791,10 @@ def effects_expire():
 
 @app.route("/audio-toggle", methods=["POST"])
 def audio_toggle():
-    """Enable/disable ambient or SFX from the browser toggle switches.
+    """Enable/disable sound effects (the ambient sound lives in the browser).
 
-    Body: {"ambient": true|false, "sfx": true|false}  (either or both keys)
-    Response: {"ambient": bool, "sfx": bool, "available": bool}
-    Broadcasts audio_state to all connected browsers so every device syncs.
+    Body: {"sfx": true|false}
+    Response: {"sfx": bool, "available": bool}
     """
     data = request.get_json(silent=True) or {}
     if _audio:
@@ -4774,7 +4787,8 @@ def stream():
 
     # Send the current scene immediately on connect so the browser
     # starts with the right background even mid-session.
-    initial_scene = SCENES[_current_scene_name] | {"name": _current_scene_name}
+    initial_scene = SCENES[_current_scene_name] | {"name": _current_scene_name,
+                                                   "confirmed": _scene_confirmed}
     q.put_nowait({"scene": initial_scene})
 
     # Replay recent entries so late-connecting / reconnecting browsers catch up.

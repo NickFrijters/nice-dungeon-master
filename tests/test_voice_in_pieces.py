@@ -174,6 +174,13 @@ class PageTest(unittest.TestCase):
         self.assertIn("function _paceUpdate(durSec)", h)
         self.assertIn("X-TTS-Pieces", h)
 
+    def test_read_along_starts_with_the_first_piece_and_follows_the_estimate(self):
+        h = self.html
+        self.assertLess(h.index("last = play(first, _t0);"), h.index("_raStart(blockEl, _dur, ctx, _t0);"))
+        self.assertIn("if (_ra && _ra.audioBlock === blockEl) _ra.dur = _dur;", h)
+        i = h.index("const finish = () => {")
+        self.assertIn("_raStop();", h[i:i + 150])
+
     def test_stop_stops_every_piece_and_the_download(self):
         self.assertIn("sources.forEach(s => { try { s.stop(); } catch (_) {} }); try { reader.cancel(); }", self.html)
 

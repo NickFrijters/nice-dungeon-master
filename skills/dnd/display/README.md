@@ -208,6 +208,10 @@ Requires `numpy`. If numpy is not installed the module degrades silently — WAV
 
 The Sound Effects toggle in the top-right corner of the display enables/disables SFX. The first click also satisfies the browser's autoplay policy for Web Audio.
 
+### Ambient sound
+
+Made entirely in the browser (`index.html`, the `_amb*` functions): noise and oscillator layers (wind, rain, murmur, fire, drip, drone, waves, birds, crickets, frogs, thunder, bells, shimmer, gulls, creak, owl, pulse) whose levels follow the scene (`_AMB_SCENES`, keyed by the server's scene names plus battle-map biomes), `body.dataset.tod`, `window._wx` and combat. Rain and thunder run through a low-pass filter that closes indoors (`_AMB_INDOORS`). The master level is the `ambient_sound` display setting (off/soft/normal/loud) times 0.35 while a narration clip plays; `localStorage.dnd_ambient = "off"` mutes one screen. The server's default scene "tavern" is sent with `confirmed: false` until the narration actually points at the inn, so it neither names the place nor plays its sound.
+
 ### Text rendering
 
 - DM output is sent chunk by chunk via `send.py` after each narration block

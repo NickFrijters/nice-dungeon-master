@@ -17,6 +17,27 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - **Instant answer, details after, on every turn:** when an answer will be longer than about 60 words, the DM first sends one short line that reacts to what the players did (`turn.py ... --more`) and writes the rest while the table reads it; every screen shows "the DM continues..." under that line until the rest arrives. Before, only the start of a fight worked this way. An answer of more than 60 words sent in one go prints a reminder (`TIP:`) for the DM.
 - **The DM thinks a little shorter per turn:** the skill asks Claude Code for medium effort (`effort: medium`) while it runs a session, so each answer starts sooner.
 
+## [2.61.0] — 2026-12-04 — ambient sound
+
+### Added
+- **Ambient sound that matches the place:** the play screen plays a soft room tone for the scene on screen, made in the browser (no sound files). New sounds: distant bells in temples and towns, a magic shimmer in arcane places, gulls at sea and on the beach, creaking timbers on a ship, an owl at night in the forest, and a slow heartbeat under a fight (chatter, birds, gulls and bells stop in combat). Birds and gulls sing by day, crickets and the owl at dusk and night.
+- Rain and thunder are muffled and softer when the party is indoors (inn, dungeon, cave, crypt, castle, temple, sewer).
+- The ambient sound drops back while the narrator speaks.
+- **Settings → Ambient sound:** Off, Soft, Normal or Loud, the same on every screen. The ♫ button (bottom left) silences only its own screen; when the setting is Off it opens Settings.
+
+### Fixed
+- The inn was never heard or named: the display starts on "inn" as a default, so a story that really began in an inn never counted as a scene change. The inn now counts once the narration clearly describes it, and until then no place name ("The Inn") is shown.
+- The ambient sound did not start if sound was off at the first click and switched on later (only a reload helped).
+- The fire's crackle made a fresh three seconds of noise several times a second; the noise is now made once and reused (less CPU on the TV).
+
+## [2.60.0] — 2026-12-04 — read-along text
+
+### Added
+- **Read-along:** while the narrator reads aloud, the part being read lights up. New **Read-along** setting (Settings > Language and sound, every screen): **Sentence by sentence** (default: the whole passage is on screen when the voice starts, a little dimmed, and the sentence being read lights up; read sentences return to full colour), **Word by word** (the same per word), **Typewriter + sentence** (the text types in the voice's tempo as before, and the sentence being read lights up) or **Off**. Works for live narration and for a block replayed with ▶. The position is worked out from the length of the voice clip (letters plus the pauses at full stops and commas), so sentences stay in step; single words can be a fraction early or late. The text keeps following the voice down the page unless a reader scrolled away. Drawn with the browser's highlight feature, so the story text itself is never changed; a browser without it shows the text as before.
+
+### Fixed
+- Finishing a block no longer drops its last line when the text did not end with a newline (the cursor line was removed instead of only losing its cursor).
+
 ## [2.59.0] — 2026-12-04 — end-of-session summary
 
 ### Added

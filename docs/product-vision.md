@@ -61,13 +61,10 @@ A running adventure is either **Roleplay** or **Combat**. The screen switches au
 ## -- if I make changes here, always automatically include in the next commit.
 ## -- remove items from this list once they are built
 - INTERFACE: Screenshot all interfaces and look for graphical inconsistencies or things that don't look nice - fix them (interview me where you think that's necessary).
-- INTERFACE: Interview me about the visualization of the text (being narrated on screen) in sync with the TTS.
-- FLAVOUR: Add ambient sounds to match with the background visuals.
 - ADDITION: In-adventure time of day tracking, this should also actually influence the adventure
 - IMAGES: These should all be replaced with self-made icons (made by you, Claude) instead of the current png's
 - INTERFACE: Build the character creation screen
 - IMAGES: A portrait for every player character too (NPC portraits are built).
-- INTERFACE: Read-along: the text that lights up while it is read aloud (interview first, see the TTS item above).
 
 ## Status
 - **v1 (done):** `/dm:dnd menu` starts the display. The Main Menu lists your campaigns, and clicking Load hands the request to Claude, who loads it and switches the browser to the play screen. "Manage characters" and "Settings" are placeholders.
