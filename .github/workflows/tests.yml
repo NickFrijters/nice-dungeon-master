@@ -19,6 +19,11 @@ jobs:
   tests:
     name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
+    # The suite takes ~2 minutes; anything near this is a hang.
+    timeout-minutes: 20
+    # GitHub's macOS runners are often short on capacity and a job can sit
+    # queued for hours. Mac results still show, but never hold up a change.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     strategy:
       fail-fast: false
       matrix:
@@ -54,6 +59,7 @@ jobs:
     # Linux runner.
     name: non-UTF-8 locale (ubuntu / py3.13)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       LC_ALL: C
       LANG: C
