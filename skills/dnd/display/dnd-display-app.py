@@ -1452,7 +1452,8 @@ def _display_settings() -> dict:
         return _settings.display_settings()
     except Exception:
         return {"theme": "dark", "skin": "vellum", "text_size": 0.75, "ui_size": 1.0, "type_speed": "normal",
-                "roll_on_screen": False, "sound_effects": True, "narration_audio": False}
+                "roll_on_screen": False, "sound_effects": True, "narration_audio": False,
+                "read_along": "sentence"}
 
 
 @app.route("/")
@@ -2774,6 +2775,7 @@ def settings_data():
                                 "theme": list(_settings.THEMES),
                                 "skin": list(_settings.SKINS),
                                 "type_speed": list(_settings.TYPE_SPEEDS),
+                                "read_along": list(_settings.READ_ALONG),
                                 "narrator_voice": list(_settings.NARRATOR_VOICES),
                                 "text_size": {"min": _settings.TEXT_SIZE_MIN,
                                               "max": _settings.TEXT_SIZE_MAX,
