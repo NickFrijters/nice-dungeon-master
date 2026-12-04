@@ -10,7 +10,7 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
-## [2.62.0] — 2026-12-04 — Create a character
+## [2.63.0] — 2026-12-04 — Create a character
 
 ### Added
 - **Create a character:** a step-by-step screen in the app (Manage characters → **Create a character**, or **+ New character** next to a party): who (name, player, New or Experienced, which party, level), race or species, class, background, ability scores, skills, personality, and a review of the finished sheet. **New** players get short explanations, classes marked "easy start", scores already placed where the class needs them ("Recommended") and skills picked for them; **Experienced** players also get the standard array, point buy and 4d6 rolls, the full class details, and can pick their own spells. The campaign's ruleset decides the rules: 2014 race bonuses, or 2024 species with the background's +2/+1 (or +1/+1/+1) and origin feat.
