@@ -1,0 +1,7 @@
+# Keep LF line endings in the repo and in working copies, also on Windows,
+# so an editor that saves CRLF does not turn a small change into a whole-file diff.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.wav binary
+*.mp3 binary

@@ -10,6 +10,13 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.58.0] — 2026-12-04 — NPC portraits, the display keeps the numbers, prepared fights
+
+### Added
+- **NPC portraits:** every NPC in the "Here now" panel and in a speech block has a portrait: the DM's picture when the NPC has an `image` (library id or file in the campaign images folder), otherwise initials on a colour made from the name, with a ring for how they feel about the party (green friendly, red hostile, gold neutral). Click a portrait to see it large, for an important conversation.
+- **The display keeps the numbers:** `turn.py --hp-delta "Kobold 1:-3"` changes HP by an amount for PCs and enemies (stops at 0 and at the maximum, prints `HP Kobold 1 4/7`), and `turn.py --next-turn` moves to the next creature in the order (round + 1 on a wrap, defeated enemies skipped, prints `TURN Goblin 2 (round 2)`). The DM no longer does initiative or HP arithmetic in combat.
+- **Prepared fights:** `turn.py --stage-combat '<board JSON>'` prepares the next fight's board while the party is still in the story (nothing shows); `turn.py --start-combat "Dagna,Goblin 1,Milo"` shows it with the initiative order in one call, instead of drawing the board when the first blow lands.
+
 ## [2.57.0] — 2026-11-24 — start screen, status line, 3D dice, effects, night map
 
 ### Added

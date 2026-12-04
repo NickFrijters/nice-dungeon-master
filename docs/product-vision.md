@@ -67,11 +67,9 @@ A running adventure is either **Roleplay** or **Combat**. The screen switches au
 - ADDITION: In-adventure time of day tracking, this should also actually influence the adventure
 - IMAGES: These should all be replaced with self-made icons (made by you, Claude) instead of the current png's
 - INTERFACE: Build the character creation screen
-- IMAGES: A portrait for every NPC and character, shown large for an important conversation.
+- IMAGES: A portrait for every player character too (NPC portraits are built).
 - INTERFACE: Read-along: the text that lights up while it is read aloud (interview first, see the TTS item above).
 - PERFORMANCE: Instant answer, details after: the DM sends a short first line at once and the rest while the table reads (extend what combat start already does to every turn).
-- PERFORMANCE: Prepare the next fight's board while the party is still in the story, and show it at the first blow.
-- PERFORMANCE: The display does routine bookkeeping itself (who is here, HP, turn order), so the DM only writes the story.
 - ADDITION: End-of-session summary page: what happened, who got XP, loose ends. Shareable with the friends.
 
 ## Status

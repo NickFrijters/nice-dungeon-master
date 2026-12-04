@@ -3442,6 +3442,28 @@
   #cb-map .cb-tod { position: absolute; z-index: 1; pointer-events: none; transition: opacity .6s; }
   #cb-map .cb-glow { position: absolute; z-index: 1; pointer-events: none; border-radius: 50%; mix-blend-mode: screen;
     background: radial-gradient(circle, rgba(255,180,80,.34), rgba(255,140,50,.12) 45%, transparent 70%); animation: cbFlicker 1.4s infinite alternate; }
+  /* portraits: the DM's picture when there is one, otherwise a made-up face-plate with initials, so nobody is blank */
+  .npc-av { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: zoom-in;
+    font: 700 16px 'Cinzel', serif; color: rgba(255,245,215,.97); text-shadow: 0 1px 3px rgba(0,0,0,.8); border: 2px solid var(--av-ring, rgba(235,190,90,.8));
+    background: radial-gradient(circle at 35% 30%, var(--av-a, #7a5a2a), var(--av-b, #3a2a12)); box-shadow: 0 2px 8px rgba(0,0,0,.6); overflow: hidden; }
+  .npc-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .npc-av.friendly { --av-ring: rgba(110,200,140,.9); } .npc-av.hostile { --av-ring: rgba(225,95,80,.95); } .npc-av.neutral { --av-ring: rgba(235,190,90,.85); }
+  #scene-gallery .sb-npc-item { display: flex; gap: 10px; align-items: center; }
+  #scene-gallery .sb-npc-item .sb-npc-text { flex: 1; min-width: 0; }
+  .npc-block { position: relative; }
+  .npc-block .npc-av { position: absolute; left: -58px; top: 2px; }
+  #portrait-big { position: fixed; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    background: rgba(8,5,2,.82); cursor: zoom-out; }
+  #portrait-big.on { display: flex; }
+  #portrait-big .pb-pic { width: min(52vh, 80vw); height: min(52vh, 80vw); border-radius: 18px; overflow: hidden; border: 3px solid rgba(235,190,90,.9);
+    box-shadow: 0 10px 50px rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center;
+    font: 700 min(22vh, 30vw) 'Cinzel', serif; color: rgba(255,245,215,.95); background: radial-gradient(circle at 35% 30%, var(--av-a, #7a5a2a), var(--av-b, #3a2a12)); }
+  #portrait-big .pb-pic img { width: 100%; height: 100%; object-fit: cover; }
+  #portrait-big .pb-name { font: 700 28px 'Cinzel', serif; letter-spacing: .08em; color: rgba(235,205,130,1); text-shadow: 0 2px 8px #000; }
+  #portrait-big .pb-role { font: italic 18px 'EB Garamond', Georgia, serif; color: rgba(235,225,200,.9); }
+  #amb-toggle { position: fixed; left: 188px; bottom: 16px; z-index: 40; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 16px;
+    color: rgba(235,205,130,.95); background: rgba(28,20,8,.85); border: 1px solid rgba(235,190,90,.5); line-height: 1; padding: 0; }
+  #amb-toggle.off { color: rgba(160,140,100,.6); border-color: rgba(160,140,100,.3); text-decoration: line-through; }
   #now-line { position: fixed; right: 18px; bottom: 96px; z-index: 29; max-width: min(420px, 60vw); padding: 7px 14px; border-radius: 16px;
     font: 14px/1.35 'EB Garamond', Georgia, serif; color: rgba(245,232,200,.97); background: rgba(28,20,8,.88); border: 1px solid rgba(235,190,90,.5);
     box-shadow: 0 4px 18px rgba(0,0,0,.6); display: flex; align-items: center; gap: 10px; zoom: var(--ui-scale, 1); }
@@ -3495,6 +3517,8 @@
 <!-- Overlays -->
 <div id="vignette"></div>
 <div id="frame"></div>
+<div id="portrait-big" aria-hidden="true"><div class="pb-pic"></div><div class="pb-name"></div><div class="pb-role"></div></div>
+<button type="button" id="amb-toggle" title="Ambient sound">&#9835;</button>
 <div id="dice3d" aria-hidden="true"><div class="d3-shadow"></div><div class="d3-die"></div><div class="d3-cap"></div></div>
 <div id="now-line" role="status" aria-live="polite" hidden><span id="nl-text"></span><button type="button" id="nl-nudge" hidden>Nudge the DM</button></div>
 <button type="button" id="cb-leave" title="Close the combat screen if the fight is over">End fight ✕</button>
@@ -3740,6 +3764,7 @@ function applyScene(scene) {
   indicator.classList.add('changing');
   setTimeout(() => {
     _refreshSceneTitle();
+    try { _ambRefresh(); } catch (_) {}
     indicator.classList.remove('changing');
   }, 400);
 
@@ -5172,6 +5197,31 @@ function renderNPCBlock(name, text, isReplay) {
   _deferBlock(() => _renderNPCBlockNow(name, text, isReplay), isReplay);
 }
 
+// A portrait for anyone who speaks or is here: the DM's picture (npcs[].image), else initials on a colour made from the name.
+window._npcInfo = window._npcInfo || {};
+function _npcAvatar(name, image, disposition, role) {
+  const el = document.createElement('div');
+  const disp = String(disposition || '').toLowerCase();
+  el.className = 'npc-av' + (/friend|ally|help/.test(disp) ? ' friendly' : (/host|enem|threat/.test(disp) ? ' hostile' : ' neutral'));
+  let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  el.style.setProperty('--av-a', 'hsl(' + h + ',45%,38%)'); el.style.setProperty('--av-b', 'hsl(' + ((h + 40) % 360) + ',50%,16%)');
+  const initials = String(name).replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  if (image) { const im = document.createElement('img'); im.alt = ''; im.src = '/img/' + encodeURIComponent(image); im.onerror = () => { im.remove(); el.textContent = initials; }; el.appendChild(im); }
+  else el.textContent = initials;
+  el.title = name + ' (click to see larger)';
+  el.addEventListener('click', ev => { ev.stopPropagation(); _showPortrait(name, image, role, el.style.getPropertyValue('--av-a'), el.style.getPropertyValue('--av-b'), initials); });
+  return el;
+}
+function _showPortrait(name, image, role, a, b, initials) {
+  const root = document.getElementById('portrait-big'); if (!root) return;
+  const pic = root.querySelector('.pb-pic'); pic.textContent = ''; pic.style.setProperty('--av-a', a); pic.style.setProperty('--av-b', b);
+  if (image) { const im = document.createElement('img'); im.alt = ''; im.src = '/img/' + encodeURIComponent(image); im.onerror = () => { im.remove(); pic.textContent = initials; }; pic.appendChild(im); }
+  else pic.textContent = initials;
+  root.querySelector('.pb-name').textContent = name; root.querySelector('.pb-role').textContent = role || '';
+  root.classList.add('on');
+}
+document.getElementById('portrait-big').addEventListener('click', () => document.getElementById('portrait-big').classList.remove('on'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('portrait-big').classList.remove('on'); });
 function _renderNPCBlockNow(name, text, isReplay) {
   _flushForBlock();
 
@@ -5183,6 +5233,7 @@ function _renderNPCBlockNow(name, text, isReplay) {
   nameEl.className = 'npc-name';
   nameEl.textContent = name;
   block.appendChild(nameEl);
+  { const inf = window._npcInfo[String(name).toLowerCase()] || {}; block.appendChild(_npcAvatar(name, inf.image, inf.disposition, inf.role)); }
 
   const cleaned = text
     .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
@@ -5774,6 +5825,136 @@ const _playerData = {};
 
 // ── CRIT / FUMBLE flash ─────────────────────────────────────────────
 const _flashOverlay = document.getElementById('flash-overlay');
+// ── Ambient sound: the room tone of the place, made in the browser (no sound files) ──────────────────────
+// Layers (wind, rain, murmur, fire, drips, drone, waves, birds, crickets, frogs, thunder) fade in and out with the scene,
+// the weather, the time of day and combat. One button (bottom left) switches it off; it follows the sound-effects setting.
+const _amb = { ctx: null, master: null, layers: {}, timers: {}, started: false };
+const _AMB_SCENES = {   // which layers (and how loud, 0..1) belong to a place
+  tavern: { murmur: .8, fire: .5 }, dungeon: { drone: .6, drip: .7 }, mine: { drone: .5, drip: .8, wind: .2 }, cave: { drone: .5, drip: .9, wind: .25 },
+  forest: { wind: .35, birds: .7, crickets: .6 }, castle: { drone: .35, wind: .25, murmur: .2 }, mountain: { wind: .9 }, ocean: { waves: .9, wind: .3 },
+  desert: { wind: .8 }, ruins: { wind: .4, drone: .4, drip: .3 }, swamp: { frogs: .8, crickets: .5, wind: .15 }, crypt: { drone: .8, drip: .4 },
+  fire: { fire: .9 }, arcane: { drone: .7 }, city: { murmur: .7, wind: .15 }, town: { murmur: .7, wind: .15 }, night: { crickets: .8, wind: .3 },
+  temple: { drone: .5, murmur: .15 }, road: { wind: .4, birds: .5, crickets: .4 }, grassland: { wind: .5, birds: .6, crickets: .5 },
+  snow: { wind: .8 }, beach: { waves: .8, wind: .3 }, ship: { waves: .8, wind: .3 }, sewer: { drip: .9, drone: .4 }
+};
+function _ambOn() { try { return localStorage.getItem('dnd_ambient') !== 'off' && _sfxEnabled(); } catch (_) { return _sfxEnabled(); } }
+function _ambBuf(kind) {
+  const ctx = _amb.ctx, n = ctx.sampleRate * 3, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    const w = Math.random() * 2 - 1;
+    if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+  }
+  return b;
+}
+function _ambNoiseSrc(kind) { const s = _amb.ctx.createBufferSource(); s.buffer = _ambBuf(kind); s.loop = true; s.start(); return s; }
+function _ambLfo(rate, depth, target) {
+  const ctx = _amb.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = rate; g.gain.value = depth; o.connect(g); g.connect(target); o.start();
+}
+function _ambLayer(name) {
+  if (_amb.layers[name]) return _amb.layers[name];
+  const ctx = _amb.ctx, out = ctx.createGain(); out.gain.value = 0; out.connect(_amb.master);
+  const L = { out, level: 0, tick: null };
+  const bp = (f, q, kind) => { const s = _ambNoiseSrc(kind || 'white'), fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); return fl; };
+  const blip = (when, fn) => { try { fn(ctx.currentTime + when); } catch (_) {} };
+  if (name === 'wind') {
+    const s = _ambNoiseSrc('brown'), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520; s.connect(lp);
+    const g = ctx.createGain(); g.gain.value = .55; lp.connect(g); g.connect(out); _ambLfo(.11, .3, g.gain);
+  } else if (name === 'rain') {
+    const f = bp(3200, .35); const g = ctx.createGain(); g.gain.value = .22; f.connect(g); g.connect(out);
+    const f2 = bp(900, .5, 'brown'); const g2 = ctx.createGain(); g2.gain.value = .5; f2.connect(g2); g2.connect(out);
+  } else if (name === 'murmur') {
+    const f = bp(380, .9, 'brown'); const g = ctx.createGain(); g.gain.value = .9; f.connect(g); g.connect(out); _ambLfo(.35, .35, g.gain); _ambLfo(.9, .15, g.gain);
+  } else if (name === 'fire') {
+    const s = _ambNoiseSrc('brown'), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 200; s.connect(lp); const g = ctx.createGain(); g.gain.value = .6; lp.connect(g); g.connect(out);
+    L.tick = () => { if (Math.random() < .8) blip(Math.random() * .9, t => { const n = ctx.createBufferSource(); n.buffer = _ambBuf('white'); const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500 + Math.random() * 3000;
+      const e = ctx.createGain(); e.gain.setValueAtTime(.35 * Math.random(), t); e.gain.exponentialRampToValueAtTime(.001, t + .04 + Math.random() * .05); n.connect(f); f.connect(e); e.connect(out); n.start(t, Math.random() * 2, .12); }); };
+    L.every = 380;
+  } else if (name === 'drip') {
+    const dl = ctx.createDelay(1); dl.delayTime.value = .27; const fb = ctx.createGain(); fb.gain.value = .45; dl.connect(fb); fb.connect(dl); dl.connect(out);
+    L.tick = () => { if (Math.random() < .55) blip(Math.random() * 1.5, t => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'sine'; const f0 = 1300 + Math.random() * 900;
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * .55, t + .09); e.gain.setValueAtTime(.4, t); e.gain.exponentialRampToValueAtTime(.001, t + .12); o.connect(e); e.connect(out); e.connect(dl); o.start(t); o.stop(t + .15); }); };
+    L.every = 1700;
+  } else if (name === 'drone') {
+    [55, 82.4, 110.3].forEach((f, i) => { const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = i ? 'sine' : 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 220; g.gain.value = i ? .16 : .09; o.connect(lp); lp.connect(g); g.connect(out); o.start(); _ambLfo(.05 + i * .03, .05, g.gain); });
+  } else if (name === 'waves') {
+    const s = _ambNoiseSrc('brown'), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650; s.connect(lp); const g = ctx.createGain(); g.gain.value = .5; lp.connect(g); g.connect(out); _ambLfo(.13, .45, g.gain);
+  } else if (name === 'birds') {
+    L.tick = () => { if (Math.random() < .45) { const n = 2 + Math.floor(Math.random() * 3), base = 2200 + Math.random() * 1600;
+      for (let k = 0; k < n; k++) blip(Math.random() * .6 + k * .13, t => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * (1.3 + Math.random() * .5), t + .08);
+        e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(.18, t + .02); e.gain.exponentialRampToValueAtTime(.0001, t + .1); o.connect(e); e.connect(out); o.start(t); o.stop(t + .12); }); } };
+    L.every = 2600;
+  } else if (name === 'crickets') {
+    L.tick = () => { blip(0, t => { const o = ctx.createOscillator(), e = ctx.createGain(), am = ctx.createOscillator(), ag = ctx.createGain(); o.frequency.value = 4300 + Math.random() * 300; am.frequency.value = 38; ag.gain.value = .5;
+      e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(.05, t + .05); e.gain.linearRampToValueAtTime(.0001, t + .9); am.connect(ag); ag.connect(e.gain); o.connect(e); e.connect(out); o.start(t); am.start(t); o.stop(t + 1); am.stop(t + 1); }); };
+    L.every = 1100;
+  } else if (name === 'frogs') {
+    L.tick = () => { if (Math.random() < .5) blip(Math.random(), t => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(150 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(95, t + .16);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(.16, t + .02); e.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(lp); lp.connect(e); e.connect(out); o.start(t); o.stop(t + .25); }); };
+    L.every = 1900;
+  } else if (name === 'thunder') {
+    L.tick = () => { if (Math.random() < .22) blip(Math.random() * 2, t => { const n = ctx.createBufferSource(); n.buffer = _ambBuf('brown'); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; const e = ctx.createGain();
+      e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(.9, t + .4); e.gain.exponentialRampToValueAtTime(.0001, t + 3.2); n.connect(lp); lp.connect(e); e.connect(out); n.start(t, 0, 3.4); }); };
+    L.every = 6500;
+  }
+  if (L.tick) L.timer = setInterval(() => { if (L.level > .02 && !document.hidden) L.tick(); }, L.every || 1500);
+  return (_amb.layers[name] = L);
+}
+function _ambWanted() {
+  const w = {};
+  const add = (name, v) => { w[name] = Math.max(w[name] || 0, v); };
+  const body = document.body, combat = body.classList.contains('combat');
+  let scene = '';
+  try {
+    const biome = combat && _combatState && _combatState.map && _combatState.map.biome;
+    if (biome) scene = biome;
+    else if (window._sceneSeen && activeScene && activeScene.name && activeScene.name !== 'tavern') scene = activeScene.name;
+    else { const pl = ((typeof _pmLast !== 'undefined' && _pmLast && _pmLast.label) || window._cbMapTitle || '').toLowerCase();
+      scene = /inn|tavern|alehouse/.test(pl) ? 'tavern' : (/cave|tunnel|dungeon|cellar|crypt|mine|sewer/.test(pl) ? 'dungeon' : (/forest|wood|grove/.test(pl) ? 'forest' : (/square|market|street|town|city|village/.test(pl) ? 'town' : ''))); }
+  } catch (_) {}
+  const night = body.dataset.tod === 'night';
+  Object.entries(_AMB_SCENES[scene] || {}).forEach(([k, v]) => {
+    if (k === 'birds' && night) return;
+    if (k === 'crickets' && !night) return;
+    add(k, v);
+  });
+  const wx = String(window._wx || '');
+  if (/storm|thunder/.test(wx)) { add('rain', 1); add('wind', .7); add('thunder', 1); }
+  else if (/rain|drizzle|shower/.test(wx)) { add('rain', .8); add('wind', .3); }
+  else if (/wind|gale/.test(wx)) add('wind', .8);
+  else if (/snow|blizzard/.test(wx)) add('wind', .7);
+  else if (/fog|mist/.test(wx)) add('drone', .3);
+  if (combat) Object.keys(w).forEach(k => { if (k === 'murmur' || k === 'birds' || k === 'frogs') w[k] = 0; else w[k] *= .55; });
+  return w;
+}
+function _ambRefresh() {
+  if (!_amb.started) return;
+  const ctx = _amb.ctx; if (!ctx) return;
+  const want = _ambOn() ? _ambWanted() : {};
+  Object.keys(_amb.layers).forEach(k => { if (!(k in want)) want[k] = 0; });
+  Object.entries(want).forEach(([k, v]) => {
+    const L = _ambLayer(k); L.level = v;
+    L.out.gain.setTargetAtTime(v * .55, ctx.currentTime, 1.6);       // fade over a few seconds, never a click
+  });
+  const b = document.getElementById('amb-toggle'); if (b) { b.classList.toggle('off', !_ambOn()); b.title = _ambOn() ? 'Ambient sound is on (click to switch off)' : 'Ambient sound is off (click to switch on)'; }
+}
+function _ambStart() {
+  if (_amb.started || !_sfxEnabled()) return;
+  try {
+    _amb.ctx = _audioCtx(); _amb.master = _amb.ctx.createGain(); _amb.master.gain.value = .5; _amb.master.connect(_amb.ctx.destination);
+    _amb.started = true; _ambRefresh(); setInterval(_ambRefresh, 4000);
+  } catch (_) {}
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, _ambStart, { once: true, capture: true }));
+(function () {
+  const b = document.getElementById('amb-toggle'); if (!b) return;
+  b.addEventListener('click', () => {
+    try { localStorage.setItem('dnd_ambient', _ambOn() ? 'off' : 'on'); } catch (_) {}
+    if (!_amb.started) _ambStart(); _ambRefresh();
+  });
+  setTimeout(() => { const on = _ambOn(); b.classList.toggle('off', !on); }, 0);
+})();
+
 // ── 3D dice: a die tumbles across the screen with sound and lands on the rolled number ──────────────────
 let _d3Busy = false;
 function _d3Clack(vol, when) {   // a short wooden "clack", made with the Web Audio API (no sound files)
@@ -6738,13 +6919,17 @@ function updateStats(stats) {
     panel.querySelectorAll('.sb-npc-item').forEach(el => el.remove());
     npcs.forEach(n => {
       // name (and how they feel about the party) on the first line, who they are on the line below
+      window._npcInfo[String(n.name).toLowerCase()] = { image: n.image || '', disposition: n.disposition || '', role: n.role || '' };
       const item = document.createElement('div'); item.className = 'sb-npc-item';
+      item.appendChild(_npcAvatar(n.name, n.image, n.disposition, n.role));
+      const txt = document.createElement('div'); txt.className = 'sb-npc-text';
       const top = document.createElement('div'); top.className = 'sb-npc-top';
       const nm = document.createElement('span'); nm.className = 'sb-npc-name'; nm.textContent = n.name;
       top.appendChild(nm);
       if (n.disposition) { const d = document.createElement('span'); d.className = 'sb-npc-disp ' + n.disposition.toLowerCase(); d.textContent = n.disposition; top.appendChild(d); }
-      item.appendChild(top);
-      if (n.role) { const r = document.createElement('div'); r.className = 'sb-npc-role'; r.textContent = n.role; item.appendChild(r); }
+      txt.appendChild(top);
+      if (n.role) { const r = document.createElement('div'); r.className = 'sb-npc-role'; r.textContent = n.role; txt.appendChild(r); }
+      item.appendChild(txt);
       panel.appendChild(item);
     });
     panel.style.display = npcs.length ? '' : 'none';
@@ -6829,6 +7014,7 @@ function _updateCombat(stats) {
   const wasCombat = document.body.classList.contains('combat');
   document.body.classList.toggle('combat', on);
   if (typeof _reserveInputSpace === 'function') _reserveInputSpace();
+  try { _ambRefresh(); } catch (_) {}
   if (on !== wasCombat) {   // the story area becomes a short strip (or a full page again): keep the newest text in view
     [60, 400].forEach(ms => setTimeout(() => { const ts = document.getElementById('text-scroll'); if (ts) ts.scrollTop = ts.scrollHeight; }, ms));
   }
@@ -8808,6 +8994,8 @@ const WEATHER_ICONS = {
 
 function updateWorldClock(wt) {
   if (!wt) return;
+  window._wx = String(wt.weather || '').toLowerCase();
+  try { _ambRefresh(); } catch (_) {}
   { // day, dawn, dusk or night: the battle map darkens at night and fires light a ring around themselves
     const tk = String(wt.time || '').toLowerCase();
     const tod = /night|midnight|witching/.test(tk) ? 'night' : (/dusk|evening|sunset|twilight/.test(tk) ? 'dusk' : (/dawn|sunrise|early/.test(tk) ? 'dawn' : 'day'));
