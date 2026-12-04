@@ -465,6 +465,21 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/session_recap.py diff-files before.json afte
 
 ---
 
+## Session Summary — `scripts/session_summary.py`
+
+The end-of-session page the friends get: what happened, moments to remember, who got XP (and for what), the party's level and XP now, loose ends. The DM writes the story parts; the XP and party table come from `xp-ledger.jsonl` (every `xp.py award` after the previous summary) and the character sheets, so they are never guessed. One self-contained HTML page per session in `<campaign>/summaries/`, served by the display at `/summary/<campaign>` (newest) and `/summary/<campaign>/<N>`. Zero LLM calls.
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/session_summary.py write --campaign $CAMP \
+  --json '{"title":"The kobold warren","story":["..."],"highlights":["..."],"loose_ends":["..."],"next_time":"..."}'
+# → SUMMARY session 4 → ~/.claude/dnd/campaigns/<name>/summaries/session-4.html
+python3 ${CLAUDE_SKILL_DIR}/scripts/session_summary.py latest --campaign $CAMP   # path of the newest page
+```
+
+Writing the same session again replaces its page (the XP window stays the same).
+
+---
+
 ## Oracle — `scripts/oracle.py`
 
 Dice-driven solo/improv oracles (Mythic chaos factor, Ironsworn yes/no, Random Event Focus, scene-meaning word pairs). Keeps pacing transparent and rollable instead of invented. Rolls are stdlib-random and seedable (`--seed N`). The chaos factor persists in `state.md → ## Session Flags` as `chaos_factor: N`. Zero LLM calls.

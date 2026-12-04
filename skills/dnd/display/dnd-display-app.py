@@ -1527,6 +1527,7 @@ def _list_campaigns() -> list[dict]:
             "ruleset": campaign_ruleset(d.name),
             "last_played": played,
             "active": d.name == active,
+            "summary": _latest_summary_number(d),
         })
     found.sort(key=lambda c: c["last_played"], reverse=True)
     return found
@@ -1624,6 +1625,50 @@ def _app_version() -> str:
             return (Path(__file__).resolve().parents[3] / "VERSION").read_text(encoding="utf-8").strip()
         except Exception:
             return ""
+
+
+def _latest_summary_number(camp_dir: Path):
+    """The newest end-of-session summary page of a campaign (its session number), or None."""
+    try:
+        import session_summary
+        hit = session_summary.latest(camp_dir)
+    except Exception:
+        return None
+    return hit[0] if hit else None
+
+
+def _summary_page(name: str, number=None):
+    """Serve a campaign's end-of-session summary. Read-only, so also open to the
+    other devices on the network: that is how the friends get to see it."""
+    if name not in {c["name"] for c in _list_campaigns()}:
+        return "unknown campaign", 404
+    from paths import campaigns_dir
+    import session_summary
+    camp = campaigns_dir() / name
+    if number is None:
+        hit = session_summary.latest(camp)
+        if not hit:
+            return "No session summary yet for this campaign.", 404
+        number, page = hit
+    else:
+        page = camp / session_summary.SUMMARY_DIR / f"session-{int(number)}.html"
+        if not page.exists():
+            return "No summary for that session.", 404
+    resp = send_from_directory(str(page.parent), page.name, mimetype="text/html",
+                               as_attachment=bool(request.args.get("download")),
+                               download_name=f"{name}-session-{int(number)}.html")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/summary/<name>")
+def summary_latest(name):
+    return _summary_page(name)
+
+
+@app.route("/summary/<name>/<int:number>")
+def summary_session(name, number):
+    return _summary_page(name, number)
 
 
 @app.route("/menu/health")
