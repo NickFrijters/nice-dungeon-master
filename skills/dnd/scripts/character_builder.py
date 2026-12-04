@@ -516,6 +516,8 @@ def file_name(name: str) -> str:
 def render(b: dict, campaign: str = "", date: str = "") -> str:
     """The sheet as Markdown, in the shape of templates/character-sheet.md."""
     f = ch.fmt
+    base_txt = ", ".join("%s %s" % (s, b["base"][s]) for s in STATS)
+    bonus_txt = ", ".join("%s %s" % (s, f(n)) for s, n in b["bonus"].items())
     race = title(b["subrace"] or b["race"])
     L = [f"# {b['name']}",
          f"**Player:** {b['player'] or '—'}  **Campaign:** {campaign or '—'}  **Last Updated:** {date}",
@@ -534,8 +536,7 @@ def render(b: dict, campaign: str = "", date: str = "") -> str:
           "", "## Ability Scores", "| STR | DEX | CON | INT | WIS | CHA |", "|-----|-----|-----|-----|-----|-----|",
           "| " + " | ".join(f"{b['scores'][s]} ({f(b['mods'][s])})" for s in STATS) + " |", "",
           f"*Base scores via {dict(standard='the standard array', pointbuy='point buy', roll='rolling 4d6').get(b['method'])}"
-          f" ({', '.join(f'{s} {b['base'][s]}' for s in STATS)}). {b['bonus_source']} applied: "
-          f"{', '.join(f'{s} {f(n)}' for s, n in b['bonus'].items()) or 'none'}.*",
+          f" ({base_txt}). {b['bonus_source']} applied: {bonus_txt or 'none'}.*",
           "", "## Combat Stats", f"- **HP:** {b['hp']} / {b['hp']} | **Temp HP:** 0",
           f"- **AC:** {b['ac']} | **Initiative:** {f(b['initiative'])} | **Speed:** {b['speed']} ft",
           f"- **Hit Dice:** {b['level']}d{b['hit_die']} (remaining: {b['level']})",
