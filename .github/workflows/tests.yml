@@ -1,9 +1,16 @@
 name: tests
 
 on:
+  # Every push to every branch, plus every pull request, so no change lands
+  # untested. workflow_dispatch adds a manual "Run workflow" button.
   push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run it makes obsolete.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -30,9 +37,11 @@ jobs:
         # pyyaml: graph_extract_deterministic.py sys.exit(2)s at import without
         # it, which crashes pytest's collector with INTERNALERROR rather than a
         # readable failure. It is NOT in display/requirements.txt.
-        # pygame and numpy are in display/requirements.txt but are runtime-only
-        # (dice server, TTS) and cost real build time, so they stay out.
-        run: python -m pip install --upgrade pip pytest flask flask-cors pyyaml
+        # numpy: the Kokoro TTS test builds audio arrays with it. It ships
+        # prebuilt wheels, so it installs in seconds.
+        # pygame is in display/requirements.txt but is runtime-only (dice
+        # server) and costs real build time, so it stays out.
+        run: python -m pip install --upgrade pip pytest flask flask-cors pyyaml numpy
       - name: pytest
         run: python -m pytest tests/ -q
 
@@ -59,7 +68,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install test dependencies
-        run: python -m pip install --upgrade pip pytest flask flask-cors pyyaml
+        run: python -m pip install --upgrade pip pytest flask flask-cors pyyaml numpy
       - name: Assert the locale really is non-UTF-8
         # Without this, a future runner that coerces the locale anyway would
         # turn the job below into a green light that measures nothing.

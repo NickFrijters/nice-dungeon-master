@@ -138,7 +138,8 @@ class LibraryTests(Base):
         env = dict(os.environ, DND_RUNTIME_DIR=str(rt), DND_DISPLAY_PORT="59999", PYTHONUTF8="1")
         send = ROOT / "skills" / "dnd" / "display" / "send.py"
         p = subprocess.run([sys.executable, str(send), "--image", iid], env=env,
-                           capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                           capture_output=True, text=True, encoding="utf-8",
+                           stdin=subprocess.DEVNULL)
         self.assertNotIn("image not found", p.stderr, p.stderr)
         self.assertTrue(any((self.root / "campaigns" / "play" / "images").glob(iid + ".*")))
         p = subprocess.run([sys.executable, str(send), "--image", "no-such-image"], env=env,
