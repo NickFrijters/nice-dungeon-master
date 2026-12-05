@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create a character</title>
+<style>
+  :root { --bg:#14110f; --panel:#1f1a17; --line:#3a312b; --text:#eadfd0; --dim:#9c8f80; --gold:#d6a24a; --good:#8fc28a; --bad:#e58a7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text);
+         font-family: Georgia, "Times New Roman", serif; display:flex; justify-content:center; }
+  main { width:min(1100px, 100%); padding:40px 24px 60px; }
+  h1 { color:var(--gold); font-size:2.2rem; margin:0 0 4px; letter-spacing:.04em; }
+  .sub { color:var(--dim); margin:0 0 20px; }
+  h2 { font-size:1.05rem; color:var(--gold); text-transform:uppercase; letter-spacing:.12em; margin:0 0 6px; }
+  .help { color:var(--dim); margin:0 0 16px; font-size:.95rem; }
+  a.back { color:var(--dim); text-decoration:none; display:inline-block; margin-bottom:18px; }
+  a.back:hover { color:var(--gold); }
+  .layout { display:grid; grid-template-columns: minmax(0, 1fr) 290px; gap:22px; align-items:start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .steps { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; padding:0; list-style:none; }
+  .steps li { font-size:.82rem; padding:4px 10px; border-radius:12px; border:1px solid var(--line); color:var(--dim); cursor:pointer; }
+  .steps li.on { border-color:var(--gold); color:var(--gold); }
+  .steps li.done { color:var(--text); }
+  .steps li.locked { cursor:default; opacity:.6; }
+  section.step { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px 20px 16px; }
+  section.step[hidden] { display:none; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
+  .pick { text-align:left; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:11px 12px;
+          color:var(--text); font:inherit; cursor:pointer; display:flex; flex-direction:column; gap:4px; }
+  .pick:hover { border-color:var(--gold); }
+  .pick.sel { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset; background:#2a2118; }
+  .pick .t { font-size:1.08rem; color:var(--text); }
+  .pick .d { color:var(--dim); font-size:.88rem; line-height:1.35; }
+  .pick .x { color:var(--gold); font-size:.8rem; }
+  .tag { display:inline-block; font-size:.72rem; color:#1a1208; background:var(--good); border-radius:8px; padding:0 7px; margin-left:6px; vertical-align:middle; }
+  label.f { display:block; margin:12px 0 4px; color:var(--dim); font-size:.92rem; }
+  input[type=text], input[type=number], textarea, select {
+    background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:9px 10px; font:inherit; width:100%; }
+  input[type=number] { width:90px; }
+  textarea { min-height:78px; resize:vertical; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--text); border:0; border-radius:0; padding:8px 14px; font-weight:normal; }
+  .seg button.on { background:var(--gold); color:#1a1208; font-weight:bold; }
+  button { background:var(--gold); color:#1a1208; border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:bold; cursor:pointer; }
+  button:disabled { background:var(--line); color:var(--dim); cursor:default; }
+  button.quiet { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button.quiet:hover:not(:disabled) { border-color:var(--gold); color:var(--gold); }
+  .nav { display:flex; justify-content:space-between; margin-top:20px; gap:10px; }
+  .err { color:var(--bad); min-height:1.4em; margin-top:10px; }
+  table.ab { border-collapse:collapse; width:100%; margin-top:8px; }
+  table.ab td, table.ab th { padding:7px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  table.ab th { color:var(--dim); font-weight:normal; font-size:.85rem; }
+  table.ab .big { font-size:1.2rem; color:var(--gold); white-space:nowrap; }
+  table.ab .why { color:var(--dim); font-size:.85rem; }
+  table.ab select { width:auto; }
+  .pb button { padding:3px 10px; }
+  .checks { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap:6px 14px; }
+  .checks label { display:flex; gap:8px; align-items:flex-start; cursor:pointer; }
+  .checks label.off { opacity:.45; cursor:default; }
+  .checks .d { color:var(--dim); font-size:.82rem; }
+  .count { color:var(--gold); font-size:.9rem; margin-left:8px; }
+  aside { position:sticky; top:16px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  aside .nm { font-size:1.35rem; color:var(--gold); }
+  aside .ln { color:var(--dim); margin-top:2px; }
+  aside .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-top:12px; }
+  aside .stats div { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px; text-align:center; }
+  aside .stats b { display:block; font-size:1.15rem; }
+  aside .stats span { color:var(--dim); font-size:.75rem; }
+  .sheet { white-space:normal; line-height:1.5; }
+  .sheet .k { color:var(--dim); }
+  .sheet ul { margin:4px 0 10px; padding-left:20px; }
+  .done-box { text-align:center; padding:30px 10px; }
+  .done-box .nm { font-size:1.6rem; color:var(--gold); margin-bottom:6px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/characters">&#8592; Manage characters</a>
+  <h1>Create a character</h1>
+  <p class="sub">Step by step. Your choices stay until you press Create, and you can go back to any step.</p>
+  <div class="layout">
+    <div>
+      <ol class="steps" id="steps"></ol>
+
+      <section class="step" data-step="who">
+        <h2>Who is it?</h2>
+        <p class="help">The basics. "New" keeps every choice simple and explains it; "Experienced" shows all the options.</p>
+        <label class="f" for="name">Character name</label>
+        <input type="text" id="name" maxlength="40" placeholder="for example: Thora Ironfist" autocomplete="off">
+        <label class="f" for="player">Played by</label>
+        <input type="text" id="player" maxlength="40" placeholder="the player's own name (optional)" autocomplete="off">
+        <label class="f">Experience with D&amp;D</label>
+        <div class="seg" id="exp"><button data-v="New">New</button><button data-v="Experienced">Experienced</button></div>
+        <div class="row" style="margin-top:4px">
+          <div style="flex:1;min-width:220px"><label class="f" for="scope">Joins</label><select id="scope"></select></div>
+          <div><label class="f" for="level">Level</label><input type="number" id="level" min="1" max="20" value="1"></div>
+        </div>
+        <p class="help" id="rulesetNote" style="margin-top:10px"></p>
+        <label class="f">How do you want to build it?</label>
+        <div class="seg" id="how"><button data-v="steps">Step by step</button><button data-v="describe">Describe it, the DM builds it</button></div>
+        <div id="describeBox" hidden>
+          <label class="f" for="describe">In a sentence or two: who are they, how do they solve problems, where do they come from?</label>
+          <textarea id="describe" maxlength="600" placeholder="A disgraced temple guard who talks her way out of fights."></textarea>
+          <p class="help">The Dungeon Master builds a legal sheet from this and shows it on the game screen. This needs the Dungeon Master to be running.</p>
+        </div>
+      </section>
+
+      <section class="step" data-step="race" hidden>
+        <h2 id="raceTitle">Race</h2>
+        <p class="help" id="raceHelp"></p>
+        <div class="grid" id="races"></div>
+        <div id="raceExtra"></div>
+      </section>
+
+      <section class="step" data-step="class" hidden>
+        <h2>Class</h2>
+        <p class="help">What your character does best. Classes marked <span class="tag">easy start</span> are the simplest to learn.</p>
+        <div class="grid" id="classes"></div>
+      </section>
+
+      <section class="step" data-step="background" hidden>
+        <h2>Background</h2>
+        <p class="help">What they did before adventuring. It gives two skills.</p>
+        <div class="grid" id="backgrounds"></div>
+        <div id="bgExtra"></div>
+      </section>
+
+      <section class="step" data-step="scores" hidden>
+        <h2>Ability scores</h2>
+        <p class="help" id="scoreHelp"></p>
+        <div class="seg" id="method"></div>
+        <div id="methodExtra" style="margin-top:10px"></div>
+        <table class="ab" id="abTable"></table>
+      </section>
+
+      <section class="step" data-step="skills" hidden>
+        <h2>Skills <span class="count" id="skillCount"></span></h2>
+        <p class="help" id="skillHelp"></p>
+        <div class="checks" id="skills"></div>
+        <div id="styleBox"></div>
+        <div id="spellBox"></div>
+      </section>
+
+      <section class="step" data-step="person" hidden>
+        <h2>Personality</h2>
+        <p class="help">Optional, but it helps the Dungeon Master weave your character into the story.</p>
+        <label class="f" for="about">In one sentence, what should the Dungeon Master know about them?</label>
+        <textarea id="about" maxlength="400" placeholder="She is looking for her lost brother and trusts no one in uniform."></textarea>
+        <label class="f" for="looks">What do they look like?</label>
+        <input type="text" id="looks" maxlength="300" placeholder="Red braids, a scar over one eye, always humming.">
+        <label class="f" for="alignment">Alignment</label>
+        <select id="alignment"></select>
+      </section>
+
+      <section class="step" data-step="review" hidden>
+        <h2>Ready?</h2>
+        <p class="help">This is the sheet that will be saved. Go back to change anything.</p>
+        <div class="sheet" id="review">Working it out…</div>
+      </section>
+
+      <section class="step" data-step="done" hidden>
+        <div class="done-box" id="doneBox"></div>
+      </section>
+
+      <div class="err" id="err" role="alert"></div>
+      <div class="nav" id="nav">
+        <button class="quiet" id="prev">Back</button>
+        <button id="next">Next</button>
+      </div>
+    </div>
+
+    <aside id="aside">
+      <div class="nm" id="sName">New hero</div>
+      <div class="ln" id="sLine">Pick a race and a class</div>
+      <div class="stats" id="sStats"></div>
+      <div class="ln" id="sMore" style="margin-top:10px"></div>
+    </aside>
+  </div>
+</main>
+<script>
+const TOKEN = {{ lan_token|tojson }};
+const START_SCOPE = {{ scope|tojson }};
+const STEPS = [['who', 'Who'], ['race', 'Race'], ['class', 'Class'], ['background', 'Background'],
+               ['scores', 'Abilities'], ['skills', 'Skills'], ['person', 'Personality'], ['review', 'Review']];
+const ST = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
+let O = null;                    // options from the server
+let step = 0, reached = 0, sending = false;
+const S = {experience: 'New', how: 'steps', race: '', cls: '', background: '', method: 'recommended',
+           scores: {}, rolled: [], halfElf: [], dragon: '', bgAsi: '', skills: [], style: 'Defense', spells: [],
+           spellsMode: 'dm'};
+
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const mod = v => Math.floor((v - 10) / 2);
+const sg = n => (n >= 0 ? '+' : '') + n;
+const pretty = s => String(s || '').replace(/-/g, ' ');
+const isNew = () => S.experience === 'New';
+const cls = () => O && O.classes.find(c => c.key === S.cls);
+const race = () => O && O.races.find(r => r.key === S.race);
+const bg = () => O && O.backgrounds.find(b => b.key === S.background);
+
+function seg(box, values, current, onPick) {
+  box.textContent = '';
+  for (const [v, label] of values) {
+    const b = el('button', v === current ? 'on' : '', label);
+    b.type = 'button';
+    b.onclick = () => { onPick(v); };
+    box.appendChild(b);
+  }
+}
+function card(title, desc, extra, selected, onPick, tag) {
+  const b = el('button', 'pick' + (selected ? ' sel' : ''));
+  b.type = 'button';
+  const t = el('span', 't', title); if (tag) t.appendChild(el('span', 'tag', tag));
+  b.append(t, el('span', 'd', desc));
+  if (extra) b.append(el('span', 'x', extra));
+  b.onclick = onPick;
+  return b;
+}
+
+// ── final scores: base + race (2014) or background (2024) ──
+function bonusMap() {
+  const out = {};
+  if (O.ruleset === '2024') {
+    const b = bg(); if (!b || !S.bgAsi) return out;
+    if (S.bgAsi === '+1/+1/+1') b.abilities.forEach(a => out[a] = 1);
+    else S.bgAsi.split(',').forEach(p => { const [k, v] = p.split('='); out[k] = +v; });
+    return out;
+  }
+  const r = race(); if (!r) return out;
+  Object.assign(out, r.bonus);
+  if (r.choose_two) S.halfElf.forEach(a => out[a] = (out[a] || 0) + 1);
+  return out;
+}
+function finalScores() {
+  const b = bonusMap(), out = {};
+  ST.forEach(s => out[s] = (S.scores[s] || 0) + (b[s] || 0));
+  return out;
+}
+function recommended() {
+  const c = cls(); const out = {};
+  if (!c) return out;
+  c.priority.forEach((s, i) => out[s] = O.standard_array[i]);
+  return out;
+}
+
+// ── steps ──
+function drawSteps() {
+  const ol = $('steps'); ol.textContent = '';
+  const steps = S.how === 'describe' ? [STEPS[0]] : STEPS;
+  steps.forEach(([k, label], i) => {
+    const li = el('li', (i === step ? 'on' : '') + (i < reached ? ' done' : '') + (i > reached ? ' locked' : ''), `${i + 1}. ${label}`);
+    li.onclick = () => { if (i <= reached && !sending) go(i); };
+    ol.appendChild(li);
+  });
+}
+function go(i) {
+  step = i; reached = Math.max(reached, i);
+  document.querySelectorAll('section.step').forEach(s => s.hidden = s.dataset.step !== STEPS[i][0]);
+  $('err').textContent = '';
+  $('prev').disabled = i === 0;
+  const last = S.how === 'describe' ? 0 : STEPS.length - 1;
+  $('next').textContent = i === last ? (S.how === 'describe' ? 'Send to the Dungeon Master' : 'Create character') : 'Next';
+  ({who: drawWho, race: drawRaces, class: drawClasses, background: drawBackgrounds, scores: drawScores,
+    skills: drawSkills, person: () => {}, review: drawReview})[STEPS[i][0]]();
+  drawSteps(); drawAside();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function drawWho() {
+  seg($('exp'), [['New', 'New'], ['Experienced', 'Experienced']], S.experience, v => {
+    S.experience = v; S.method = v === 'New' ? 'recommended' : (S.method === 'recommended' ? 'standard' : S.method);
+    S.spellsMode = v === 'New' ? 'dm' : S.spellsMode; drawWho(); drawAside();
+  });
+  seg($('how'), [['steps', 'Step by step'], ['describe', 'Describe it, the DM builds it']], S.how, v => { S.how = v; go(0); });
+  $('describeBox').hidden = S.how !== 'describe';
+  const who = O.scope === 'roster' ? 'Characters for the roster use' : 'This campaign uses';
+  $('rulesetNote').textContent = O.ruleset === '2024'
+    ? `${who} the 2024 rules: you pick a species, and your background raises your abilities.`
+    : `${who} the 2014 rules: your race raises your abilities.`;
+}
+
+function drawRaces() {
+  const is24 = O.ruleset === '2024';
+  $('raceTitle').textContent = is24 ? 'Species' : 'Race';
+  $('raceHelp').textContent = is24 ? 'Your people. It gives special traits, like seeing in the dark.'
+                                   : 'Your people. It raises some abilities and gives special traits.';
+  const g = $('races'); g.textContent = '';
+  for (const r of O.races) {
+    const vals = Object.values(r.bonus);
+    const bonus = vals.length === 6 && vals.every(v => v === 1) ? '+1 to every ability'
+                : Object.entries(r.bonus).map(([k, v]) => `${k} ${sg(v)}`).join(', ');
+    const extra = [bonus, r.choose_two ? '+1 to two more of your choice' : '', `speed ${r.speed} ft`]
+                    .filter(Boolean).join(' · ') + (!isNew() && r.traits.length ? ' · ' + r.traits.join(', ') : '');
+    g.appendChild(card(r.subrace || r.name, r.blurb, extra, S.race === r.key, () => {
+      if (S.race !== r.key) { S.race = r.key; S.halfElf = []; S.dragon = ''; }
+      drawRaces(); drawAside();
+    }));
+  }
+  const x = $('raceExtra'); x.textContent = '';
+  const r = race();
+  if (r && r.choose_two) {
+    x.append(el('label', 'f', 'Half-elf: pick two abilities (not Charisma) that get +1'));
+    const box = el('div', 'checks');
+    ST.filter(s => s !== 'CHA').forEach(s => {
+      const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = S.halfElf.includes(s);
+      cb.onchange = () => {
+        S.halfElf = cb.checked ? [...S.halfElf, s].slice(-2) : S.halfElf.filter(a => a !== s);
+        drawRaces(); drawAside();
+      };
+      lab.append(cb, el('span', '', O.abilities[s])); box.appendChild(lab);
+    });
+    x.appendChild(box);
+  }
+  if (r && r.dragon) {
+    x.append(el('label', 'f', 'Dragon ancestry: the colour sets your breath weapon'));
+    const sel = el('select'); sel.appendChild(el('option', '', 'Pick one…')).value = '';
+    O.dragon_colours.forEach(c => { const o = el('option', '', c); o.value = c; sel.appendChild(o); });
+    sel.value = S.dragon; sel.onchange = () => { S.dragon = sel.value; };
+    x.appendChild(sel);
+  }
+}
+
+function drawClasses() {
+  const g = $('classes'); g.textContent = '';
+  const list = [...O.classes];
+  if (isNew()) list.sort((a, b) => (b.new - a.new));
+  for (const c of list) {
+    const extra = isNew() ? `hit die d${c.hit_die}` + (c.caster ? ' · casts spells' : '')
+      : `d${c.hit_die} · saves ${c.saves.join(', ')} · ${c.armor_prof}`;
+    g.appendChild(card(c.name, c.blurb, extra, S.cls === c.key, () => {
+      if (S.cls !== c.key) { S.cls = c.key; S.skills = []; S.skillsTouched = false; S.spells = []; S.scores = {}; S.rolled = []; }
+      drawClasses(); drawAside();
+    }, c.new ? 'easy start' : ''));
+  }
+}
+
+function drawBackgrounds() {
+  const g = $('backgrounds'); g.textContent = '';
+  for (const b of O.backgrounds) {
+    const extra = 'skills: ' + b.skills.join(', ') + (b.feat ? ` · feat: ${b.feat}` : '') +
+                  (b.abilities ? ` · raises ${b.abilities.join('/')}` : '');
+    g.appendChild(card(b.name, b.blurb, extra, S.background === b.key, () => {
+      if (S.background !== b.key) { S.background = b.key; S.bgAsi = ''; S.skills = S.skills.filter(s => !b.skills.includes(s)); }
+      drawBackgrounds(); drawAside();
+    }));
+  }
+  const x = $('bgExtra'); x.textContent = '';
+  const b = bg();
+  if (O.ruleset === '2024' && b) {
+    x.append(el('label', 'f', `Your background raises ${b.abilities.join(', ')}: pick how`));
+    const sel = el('select'); sel.appendChild(el('option', '', 'Pick one…')).value = '';
+    const opts = [];
+    for (const a of b.abilities) for (const c of b.abilities) if (a !== c) opts.push([`${a}=2,${c}=1`, `${a} +2, ${c} +1`]);
+    opts.push(['+1/+1/+1', b.abilities.map(a => a + ' +1').join(', ')]);
+    opts.forEach(([v, l]) => { const o = el('option', '', l); o.value = v; sel.appendChild(o); });
+    if (!S.bgAsi && cls()) {              // suggest: +2 to the class's best, +1 to the next
+      const pr = cls().priority.filter(p => b.abilities.includes(p));
+      if (pr.length >= 2) S.bgAsi = `${pr[0]}=2,${pr[1]}=1`;
+    }
+    sel.value = S.bgAsi; sel.onchange = () => { S.bgAsi = sel.value; drawAside(); };
+    x.appendChild(sel);
+  }
+}
+
+function roll4d6() {
+  const r = new Uint32Array(4); crypto.getRandomValues(r);
+  const d = [...r].map(n => n % 6 + 1).sort((a, b) => a - b);
+  return d[1] + d[2] + d[3];
+}
+function drawScores() {
+  const c = cls();
+  const methods = isNew() ? [['recommended', 'Recommended'], ['roll', 'Roll the dice']]
+    : [['recommended', 'Recommended'], ['standard', 'Standard array'], ['pointbuy', 'Point buy'], ['roll', 'Roll 4d6']];
+  seg($('method'), methods, S.method, v => {
+    S.method = v; S.scores = v === 'recommended' ? recommended() : v === 'pointbuy' ? Object.fromEntries(ST.map(s => [s, 8])) : {};
+    if (v === 'roll') S.rolled = [];
+    drawScores(); drawAside();
+  });
+  if (S.method === 'recommended' && !ST.every(s => S.scores[s])) S.scores = recommended();
+  if (S.method === 'pointbuy' && !ST.every(s => S.scores[s])) S.scores = Object.fromEntries(ST.map(s => [s, 8]));
+  $('scoreHelp').textContent = {
+    recommended: `The standard numbers (15, 14, 13, 12, 10, 8), already placed where a ${c ? c.name : 'hero'} needs them most. You can just press Next.`,
+    standard: 'Place each of 15, 14, 13, 12, 10 and 8 once.',
+    pointbuy: `Start at 8 and spend ${O.point_buy.budget} points. Higher scores cost more.`,
+    roll: 'Roll six times (four dice, the lowest one dropped), then place each number where you want it.'}[S.method];
+  const x = $('methodExtra'); x.textContent = '';
+  if (S.method === 'roll') {
+    const b = el('button', 'quiet', S.rolled.length ? 'Roll again' : 'Roll the dice');
+    b.type = 'button';
+    b.onclick = () => { S.rolled = Array.from({length: 6}, roll4d6).sort((a, b) => b - a); S.scores = {};
+                        if (isNew() && c) c.priority.forEach((s, i) => S.scores[s] = S.rolled[i]);
+                        drawScores(); drawAside(); };
+    x.appendChild(b);
+    if (S.rolled.length) { const t = el('span', '', 'You rolled: ' + S.rolled.join(', ')); t.style.marginLeft = '12px'; x.append(t); }
+  }
+  if (S.method === 'pointbuy') {
+    const spent = ST.reduce((n, s) => n + (O.point_buy.cost[S.scores[s]] || 0), 0);
+    x.append(el('span', spent > O.point_buy.budget ? 'err' : '', `Points left: ${O.point_buy.budget - spent}`));
+  }
+  const t = $('abTable'); t.textContent = '';
+  const head = el('tr'); ['Ability', 'Base', 'Bonus', 'Score', ''].forEach(h => head.appendChild(el('th', '', h)));
+  t.appendChild(head);
+  const bon = bonusMap(), fin = finalScores();
+  const pool = S.method === 'standard' ? O.standard_array : S.method === 'roll' ? S.rolled : null;
+  for (const s of ST) {
+    const tr = el('tr');
+    const name = el('td'); name.append(el('div', '', O.abilities[s]));
+    if (isNew() || S.method === 'recommended') name.append(el('div', 'why', O.ability_help[s]));
+    const base = el('td');
+    if (pool) {
+      const sel = el('select'); sel.appendChild(el('option', '', '–')).value = '';
+      const used = ST.filter(o => o !== s).map(o => S.scores[o]).filter(Boolean);
+      const left = [...pool]; used.forEach(u => { const k = left.indexOf(u); if (k >= 0) left.splice(k, 1); });
+      [...new Set(left)].forEach(v => { const o = el('option', '', String(v)); o.value = v; sel.appendChild(o); });
+      if (S.scores[s] && !left.includes(S.scores[s])) delete S.scores[s];
+      sel.value = S.scores[s] || '';
+      sel.onchange = () => { if (sel.value) S.scores[s] = +sel.value; else delete S.scores[s]; drawScores(); drawAside(); };
+      base.appendChild(sel);
+    } else if (S.method === 'pointbuy') {
+      base.className = 'pb';
+      const minus = el('button', 'quiet', '−'), plus = el('button', 'quiet', '+');
+      minus.type = plus.type = 'button';
+      minus.disabled = S.scores[s] <= 8; plus.disabled = S.scores[s] >= 15;
+      minus.onclick = () => { S.scores[s]--; drawScores(); drawAside(); };
+      plus.onclick = () => { S.scores[s]++; drawScores(); drawAside(); };
+      base.append(minus, el('span', '', ` ${S.scores[s]} `), plus);
+    } else base.textContent = S.scores[s] || '–';
+    const best = c && c.priority.slice(0, 2).includes(s) ? `important for a ${c.name}` : '';
+    tr.append(name, base, el('td', '', bon[s] ? sg(bon[s]) : ''),
+              el('td', 'big', S.scores[s] ? `${fin[s]} (${sg(mod(fin[s]))})` : '–'), el('td', 'why', best));
+    t.appendChild(tr);
+  }
+}
+
+function drawSkills() {
+  const c = cls(), b = bg();
+  const fromBg = b ? b.skills : [];
+  const key = `${S.cls}|${S.background}|${S.experience}`;
+  if (S.skillsFor !== key) {                // first visit, or class/background changed: start from the recommended ones
+    S.skillsFor = key;
+    S.skills = S.skills.filter(s => c.skill_list.includes(s) && !fromBg.includes(s));
+  }
+  if (!S.skills.length && !S.skillsTouched) {
+    const want = [...c.rec_skills, ...c.skill_list].filter(s => !fromBg.includes(s));
+    S.skills = [...new Set(want)].slice(0, c.skill_count);
+  }
+  $('skillCount').textContent = `${S.skills.length} of ${c.skill_count}`;
+  $('skillHelp').textContent = (isNew() ? 'We picked good ones for you; change them if you like. ' : '') +
+    `Pick ${c.skill_count} ${c.name} skills. ` + (fromBg.length ? `Your background already gives ${fromBg.join(' and ')}.` : '');
+  const box = $('skills'); box.textContent = '';
+  const fin = finalScores();
+  for (const sk of Object.keys(O.skills).sort()) {
+    const ab = O.skills[sk];
+    const given = fromBg.includes(sk), allowed = c.skill_list.includes(sk);
+    const on = given || S.skills.includes(sk);
+    const lab = el('label', given || !allowed || (!on && S.skills.length >= c.skill_count) ? 'off' : '');
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = on;
+    cb.disabled = given || !allowed || (!on && S.skills.length >= c.skill_count);
+    cb.onchange = () => { S.skillsTouched = true; S.skills = cb.checked ? [...S.skills, sk] : S.skills.filter(x => x !== sk); drawSkills(); drawAside(); };
+    const txt = el('span'); txt.append(el('span', '', sk + ' '),
+      el('span', 'd', `${ab} ${sg(mod(fin[ab] || 10) + (on ? 2 : 0))}` + (given ? ' · background' : '')));
+    lab.append(cb, txt); box.appendChild(lab);
+  }
+  const sb = $('styleBox'); sb.textContent = '';
+  if (c.style) {
+    sb.append(el('label', 'f', 'Fighting style'));
+    const sel = el('select');
+    (O.fighting_styles.fighter || []).forEach(n => { const o = el('option', '', n); o.value = n; sel.appendChild(o); });
+    sel.value = S.style; sel.onchange = () => { S.style = sel.value; drawAside(); };
+    sb.appendChild(sel);
+    if (isNew()) sb.append(el('p', 'help', 'Defense (+1 AC in armor) is the simplest. Archery is great with a bow.'));
+  }
+  drawSpells();
+}
+
+function spellWant() {
+  const c = cls(); if (!c || !c.caster) return [0, 0];
+  const fin = finalScores();
+  const spells = c.spells === 'prepared' ? Math.max(1, mod(fin[c.caster]) + (+$('level').value || 1)) : c.spells;
+  return [c.cantrips, spells];
+}
+function drawSpells() {
+  const c = cls(), box = $('spellBox'); box.textContent = '';
+  if (!c || !c.caster) return;
+  const lvl = +$('level').value || 1;
+  box.append(el('h2', '', 'Spells')); box.lastChild.style.marginTop = '22px';
+  if (lvl > 1) { box.append(el('p', 'help', 'Above level 1 the Dungeon Master picks your spells with you at the table.')); return; }
+  const [wc, ws] = spellWant();
+  const s = el('div', 'seg');
+  box.append(el('p', 'help', `A level-1 ${c.name} has ${wc} cantrips (small spells you can cast all day) and ${ws} level-1 spells.`), s);
+  seg(s, [['dm', 'Let the Dungeon Master pick'], ['me', 'I pick them']], S.spellsMode, v => { S.spellsMode = v; if (v === 'dm') S.spells = []; drawSpells(); });
+  if (S.spellsMode !== 'me') return;
+  const list = O.spells[c.key] || [];
+  for (const [lv, want, label] of [[0, wc, 'Cantrips'], [1, ws, 'Level 1']]) {
+    const chosen = S.spells.filter(n => list.find(x => x.name === n && x.level === lv));
+    box.append(el('label', 'f', `${label}: ${chosen.length} of ${want}`));
+    const g = el('div', 'checks');
+    list.filter(x => x.level === lv).forEach(sp => {
+      const on = S.spells.includes(sp.name), full = chosen.length >= want;
+      const lab = el('label', !on && full ? 'off' : ''); lab.title = sp.about;
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = on; cb.disabled = !on && full;
+      cb.onchange = () => { S.spells = cb.checked ? [...S.spells, sp.name] : S.spells.filter(n => n !== sp.name); drawSpells(); };
+      const t = el('span'); t.append(el('span', '', sp.name), el('div', 'd', sp.about.slice(0, 90) + (sp.about.length > 90 ? '…' : '')));
+      lab.append(cb, t); g.appendChild(lab);
+    });
+    box.appendChild(g);
+  }
+}
+
+function payload() {
+  return {scope: $('scope').value, name: $('name').value.trim(), player: $('player').value.trim(),
+          experience: S.experience, level: +$('level').value || 1, race: S.race, class: S.cls, background: S.background,
+          method: S.method === 'recommended' ? 'standard' : S.method, scores: S.scores, half_elf: S.halfElf,
+          dragon: S.dragon, bg_asi: S.bgAsi, skills: S.skills, fighting_style: S.style, spells: S.spells,
+          about: $('about').value.trim(), looks: $('looks').value.trim(), alignment: $('alignment').value,
+          description: $('describe').value.trim()};
+}
+const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-DND-Token': TOKEN},
+                                          body: JSON.stringify(body)});
+
+async function drawReview() {
+  const box = $('review'); box.textContent = 'Working it out…';
+  let j;
+  try { j = await (await post('/characters/new/preview', payload())).json(); } catch (e) { j = {error: 'Could not reach the game.'}; }
+  if (j.error) { box.textContent = ''; $('err').textContent = j.error; return; }
+  const b = j.sheet; box.textContent = '';
+  const line = (k, v) => { const d = el('div'); d.append(el('span', 'k', k + ': '), el('span', '', v)); box.appendChild(d); };
+  const list = items => { const u = el('ul'); items.forEach(i => u.appendChild(el('li', '', i))); box.appendChild(u); };
+  line('Name', b.name + (b.player ? ` (played by ${b.player})` : ''));
+  const cap = t => pretty(t).replace(/\b\w/g, ch => ch.toUpperCase());
+  line('Is a', `level ${b.level} ${cap(b.subrace || b.race)} ${cap(b['class'])}, ${cap(b.background)} background`);
+  line('Hit points', b.hp); line('Armor Class', `${b.ac} (${b.ac_breakdown})`);
+  line('Abilities', ST.map(s => `${s} ${b.scores[s]} (${sg(b.mods[s])})`).join(' · '));
+  line('Skills', b.skills.join(', '));
+  line('Attacks', b.attacks.map(a => `${a.name} ${a.to_hit} to hit, ${a.damage} ${a.type.toLowerCase()}`).join(' · '));
+  if (b.caster) line('Spells', [...b.cantrips, ...b.spells].join(', ') || 'the Dungeon Master picks them with you');
+  line('Gear', [...b.weapons, b.armor, b.shield ? 'Shield' : '', ...b.gear].filter(Boolean).join(', '));
+  box.appendChild(el('div', 'k', 'Features')); list([...b.features, ...(b.style ? ['Fighting Style: ' + b.style] : []), ...b.traits]);
+  if (b.to_choose.length) { box.appendChild(el('div', 'k', 'The Dungeon Master finishes with you')); list(b.to_choose); }
+}
+
+function drawAside() {
+  if (!O) return;
+  $('sName').textContent = $('name').value.trim() || 'New hero';
+  const r = race(), c = cls(), b = bg();
+  $('sLine').textContent = [r && (r.subrace || r.name), c && c.name, b && `(${b.name})`].filter(Boolean).join(' ') || 'Pick a race and a class';
+  const st = $('sStats'); st.textContent = '';
+  const fin = finalScores();
+  const have = ST.every(s => S.scores[s]);
+  for (const s of ST) {
+    const d = el('div'); d.append(el('b', '', have ? `${fin[s]}` : '–'), el('span', '', `${s} ${have ? sg(mod(fin[s])) : ''}`));
+    st.appendChild(d);
+  }
+  const bits = [];
+  if (c && have) {
+    const lvl = +$('level').value || 1, con = mod(fin.CON);
+    let hp = Math.max(1, c.hit_die + con) + (lvl - 1) * Math.max(1, c.hit_die / 2 + 1 + con);
+    if (S.race === 'dwarf') hp += lvl;
+    bits.push(`HP ${hp}`);
+  }
+  bits.push(isNew() ? 'New player' : 'Experienced');
+  $('sMore').textContent = bits.join(' · ');
+}
+
+function check(i) {
+  const k = STEPS[i][0];
+  if (k === 'who') {
+    if (!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ' .-]{0,39}$/.test($('name').value.trim()) && S.how === 'steps')
+      return 'Give your character a name.';
+    if (S.how === 'describe' && $('describe').value.trim().length < 10) return 'Describe the character in a sentence or two.';
+    const l = +$('level').value; if (!(l >= 1 && l <= 20)) return 'Level is between 1 and 20.';
+  }
+  if (k === 'race') {
+    if (!S.race) return 'Pick one.';
+    if (race().choose_two && S.halfElf.length !== 2) return 'Pick two abilities for the half-elf bonus.';
+    if (race().dragon && !S.dragon) return 'Pick your dragon ancestry.';
+  }
+  if (k === 'class' && !S.cls) return 'Pick a class.';
+  if (k === 'background') {
+    if (!S.background) return 'Pick a background.';
+    if (O.ruleset === '2024' && !S.bgAsi) return 'Pick how your background raises your abilities.';
+  }
+  if (k === 'scores') {
+    if (!ST.every(s => S.scores[s])) return S.method === 'roll' && !S.rolled.length ? 'Roll the dice first.' : 'Give every ability a score.';
+    if (S.method === 'pointbuy' && ST.reduce((n, s) => n + O.point_buy.cost[S.scores[s]], 0) > O.point_buy.budget) return 'You spent too many points.';
+  }
+  if (k === 'skills' && S.skills.length !== cls().skill_count) return `Pick ${cls().skill_count} skills.`;
+  return '';
+}
+
+async function finish() {
+  sending = true; $('next').disabled = $('prev').disabled = true;
+  const describe = S.how === 'describe';
+  let r, j = {};
+  try { r = await post(describe ? '/characters/describe' : '/characters/new', payload()); j = await r.json().catch(() => ({})); }
+  catch (e) { r = null; }
+  sending = false; $('next').disabled = $('prev').disabled = false;
+  if (!r || !r.ok) { $('err').textContent = j.error || (r ? await r.text().catch(() => '') : '') || 'Could not save. Try again.'; return; }
+  document.querySelectorAll('section.step').forEach(s => s.hidden = s.dataset.step !== 'done');
+  $('nav').hidden = true; $('steps').textContent = '';
+  const d = $('doneBox'); d.textContent = '';
+  const where = $('scope').value === 'roster' ? 'the roster' : `the party of "${pretty($('scope').value)}"`;
+  if (describe) {
+    d.append(el('div', 'nm', 'Sent to the Dungeon Master'),
+             el('p', '', `The Dungeon Master builds the character from your description and adds it to ${where}. It appears in Manage characters when it is ready.`));
+  } else {
+    d.append(el('div', 'nm', `${j.name} is ready`),
+             el('p', '', `Saved in ${where}` + ($('scope').value === 'roster' ? '.' : ' and in the roster.') +
+                         ' The Dungeon Master finishes anything still open with you at the table.'));
+  }
+  const again = el('button', 'quiet', 'Create another'); again.onclick = () => location.reload();
+  const back = el('button', '', 'Back to Manage characters'); back.onclick = () => location.href = '/characters';
+  const row = el('div', 'row'); row.style.justifyContent = 'center'; row.append(again, back);
+  d.appendChild(row);
+}
+
+$('next').onclick = () => {
+  const bad = check(step); if (bad) { $('err').textContent = bad; return; }
+  const last = S.how === 'describe' ? 0 : STEPS.length - 1;
+  if (step === last) { finish(); return; }
+  go(step + 1);
+};
+$('prev').onclick = () => { if (step > 0) go(step - 1); };
+$('name').oninput = drawAside;
+$('level').oninput = drawAside;
+
+async function loadOptions(scope) {
+  const j = await (await fetch('/characters/new/options?scope=' + encodeURIComponent(scope || ''))).json();
+  const changed = O && O.ruleset !== j.ruleset;
+  O = j;
+  const sel = $('scope'); sel.textContent = '';
+  for (const c of O.campaigns) { const o = el('option', '', 'The party of ' + pretty(c) + (c === O.active ? ' (open now)' : '')); o.value = c; sel.appendChild(o); }
+  const o = el('option', '', 'Only the roster (no campaign yet)'); o.value = 'roster'; sel.appendChild(o);
+  sel.value = O.scope;
+  const al = $('alignment'); if (!al.options.length) {
+    al.appendChild(el('option', '', 'Decide later')).value = '';
+    O.alignments.forEach(a => { const op = el('option', '', a); op.value = a; al.appendChild(op); });
+  }
+  if (changed) { S.race = ''; S.background = ''; S.bgAsi = ''; S.halfElf = []; S.dragon = ''; reached = 0; }
+  go(0);
+}
+$('scope').onchange = () => loadOptions($('scope').value);
+loadOptions(START_SCOPE).catch(() => { $('err').textContent = 'Could not load the choices. Is the game still running?'; });
+</script>
+</body>
+</html>

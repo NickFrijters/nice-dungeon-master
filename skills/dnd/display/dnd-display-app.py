@@ -2060,6 +2060,143 @@ def characters_copy():
     return jsonify({"scope": campaign, "file": file}), 200
 
 
+# ── Character creation: a step-by-step screen that writes a legal sheet itself, then lets the DM finish it ──
+def _creation_ruleset(scope: str) -> str:
+    """The ruleset a new character in this scope follows: the campaign's, or the default for the roster."""
+    if scope and scope != "roster":
+        try:
+            from paths import campaign_ruleset
+            return campaign_ruleset(scope)
+        except Exception:
+            return "2014"
+    try:
+        import settings as _settings
+        return str(_settings.load().get("default_ruleset", "2014"))
+    except Exception:
+        return "2014"
+
+
+@app.route("/characters/new")
+def characters_new_page():
+    return render_template("character_new.html", lan_token=_lan_token or "",
+                           scope=str(request.args.get("campaign", "")))
+
+
+@app.route("/characters/new/options")
+def characters_new_options():
+    import character_builder as _cb
+    scope = str(request.args.get("scope", "") or _active_campaign_name() or "roster")
+    if scope not in _char_scopes():
+        scope = "roster"
+    return jsonify({**_cb.options(_creation_ruleset(scope)), "scope": scope,
+                    "campaigns": [c["name"] for c in _list_campaigns()],
+                    "active": _active_campaign_name()})
+
+
+def _creation_choices():
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return None, None, "That did not arrive as a form. Try again."
+    scope = str(data.get("scope", "roster"))
+    if scope not in _char_scopes():
+        return None, None, "That campaign does not exist (any more)."
+    return data, scope, ""
+
+
+@app.route("/characters/new/preview", methods=["POST"])
+def characters_new_preview():
+    """The computed sheet for the choices so far, or the first thing still missing."""
+    import character_builder as _cb
+    data, scope, err = _creation_choices()
+    if err:
+        return jsonify(error=err), 400
+    try:
+        return jsonify(sheet=_cb.build(data, _creation_ruleset(scope)))
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.route("/characters/new", methods=["POST"])
+def characters_new_create():
+    """Write the sheet to the campaign's party (and a copy to the roster), then tell the DM to finish it."""
+    bad = _guard_manage()
+    if bad:
+        return bad
+    import character_builder as _cb
+    data, scope, err = _creation_choices()
+    if err:
+        return jsonify(error=err), 400
+    try:
+        sheet = _cb.build(data, _creation_ruleset(scope))
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    scopes = _char_scopes()
+    file = _cb.file_name(sheet["name"])
+    targets = [scopes[scope]] + ([scopes["roster"]] if scope != "roster" else [])
+    if (scopes[scope] / file).exists():
+        where = "the roster" if scope == "roster" else f"the party of {scope}"
+        return jsonify(error=f"{where.capitalize()} already has a character called {sheet['name']}."), 409
+    text = _cb.render(sheet, "" if scope == "roster" else scope, _time.strftime("%Y-%m-%d"))
+    try:
+        for folder in targets:
+            folder.mkdir(parents=True, exist_ok=True)
+            if folder == scopes["roster"] and scope != "roster" and (folder / file).exists():
+                continue            # never overwrite another campaign's roster copy of a namesake
+            (folder / file).write_text(text, encoding="utf-8")
+    except OSError as e:
+        return jsonify(error=f"Could not save the sheet: {e}"), 500
+    if scope != "roster":
+        try:
+            import settings as _settings
+            _settings.save_experience(scope, file[:-3], sheet["experience"])   # keyed by file stem, like Settings
+        except Exception:
+            pass
+        if scope == _active_campaign_name():
+            import party as _party
+            player = _party.parse_character(text)
+            if player:
+                with _stats_lock:
+                    others = [x for x in _current_stats.get("players", []) if x.get("name") != player["name"]]
+                    _current_stats["players"] = others + [player]
+                    current = dict(_current_stats)
+                _persist_stats()
+                _broadcast({"stats": current})
+    note = {"campaign": scope, "file": file, "name": sheet["name"], "experience": sheet["experience"],
+            "to_choose": sheet["to_choose"]}
+    _queue_menu_line("[Menu]: character-created " + json.dumps(note, ensure_ascii=False))
+    return jsonify(ok=True, scope=scope, file=file, name=sheet["name"]), 200
+
+
+@app.route("/characters/describe", methods=["POST"])
+def characters_describe():
+    """'Let the DM build it': hand a short description to the DM, who builds a legal sheet from it."""
+    bad = _guard_manage()
+    if bad:
+        return bad
+    import character_builder as _cb
+    data, scope, err = _creation_choices()
+    if err:
+        return jsonify(error=err), 400
+    name = " ".join(str(data.get("name", "")).split())
+    if name and not _cb.NAME_RE.match(name):
+        return jsonify(error="A name has letters, spaces, ' . - and is up to 40 long."), 400
+    about = " ".join(str(data.get("description", "")).split())
+    if not 10 <= len(about) <= 600:
+        return jsonify(error="Describe the character in a sentence or two (10 to 600 letters)."), 400
+    try:
+        level = int(data.get("level") or 1)
+    except (TypeError, ValueError):
+        level = 0
+    if not 1 <= level <= 20:
+        return jsonify(error="Level must be between 1 and 20."), 400
+    ask = {"campaign": scope, "name": name, "player": " ".join(str(data.get("player", "")).split())[:40],
+           "level": level, "experience": "New" if data.get("experience") == "New" else "Experienced",
+           "ruleset": _creation_ruleset(scope), "description": about}
+    if not _queue_menu_line("[Menu]: character-describe " + json.dumps(ask, ensure_ascii=False)):
+        return jsonify(error="Could not reach the Dungeon Master's queue."), 500
+    return jsonify(ok=True), 200
+
+
 def _clean_place(raw):
     """Where the party is, for the map card in the roleplay screen: a picture from the campaign's images folder,
     a pin on it (x, y as fractions 0-1 of the picture), an optional label, and an optional `view`: the part of the

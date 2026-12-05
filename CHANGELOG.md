@@ -20,6 +20,13 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - **Fight log:** the line under the battle map shows the last hits, heals and who fell, newest first (`Joris → Goblin Boss −12`, `Dagna fells Goblin 3`). The display keeps it from the HP the DM pushes and credits it to whoever's turn it was; saved with the campaign.
 - **Victory screen:** when the fight ends, every screen shows **Victory!** (or **Defeat** / **The fight is over** when the party fled or talked their way out) with the rounds, foes defeated, minutes at the table and a card per hero: damage dealt, foes felled, healing, damage taken, and a **Hero of the fight**. Closes with a button, a click outside, or after 30 seconds.
 
+## [2.63.0] — 2026-12-04 — Create a character
+
+### Added
+- **Create a character:** a step-by-step screen in the app (Manage characters → **Create a character**, or **+ New character** next to a party): who (name, player, New or Experienced, which party, level), race or species, class, background, ability scores, skills, personality, and a review of the finished sheet. **New** players get short explanations, classes marked "easy start", scores already placed where the class needs them ("Recommended") and skills picked for them; **Experienced** players also get the standard array, point buy and 4d6 rolls, the full class details, and can pick their own spells. The campaign's ruleset decides the rules: 2014 race bonuses, or 2024 species with the background's +2/+1 (or +1/+1/+1) and origin feat.
+- The display writes a legal sheet itself (`scripts/character_builder.py`, on top of `character.py`): racial or background increases, HP (average above level 1, Dwarven Toughness), AC from the class's starting armor, saving throws, skills, attacks with the starting weapons, spell save DC, starting kit. It goes to the party and the roster, the Experience setting is saved, and an open game shows the character in the sidebar at once. A `[Menu]: character-created` line tells the DM to finish only what is still open (spells left to the DM, subclass above level 1, Expertise, the Character Pillar).
+- **Describe it, the DM builds it:** instead of the steps, type who the character is in a sentence or two; a `[Menu]: character-describe` line asks the DM to build a legal sheet from it.
+
 ## [2.62.0] — 2026-12-04 — The voice starts after the first sentence, instant answers on every turn
 
 ### Added
