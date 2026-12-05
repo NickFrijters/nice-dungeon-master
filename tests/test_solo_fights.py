@@ -69,13 +69,13 @@ class PlanTests(unittest.TestCase):
         out = subprocess.run(
             [sys.executable, str(SCRIPTS / "xp.py"), "plan", "--level", "1", "--players", "1",
              "--monsters", "kobold:1/8:3", "--allies", "Linan Swift:1/4", "--json"],
-            capture_output=True, text=True, check=True).stdout
+            capture_output=True, text=True, encoding="utf-8", check=True).stdout
         self.assertEqual(json.loads(out)["verdict"], "too hard")
 
     def test_cli_text_names_the_fit(self):
         out = subprocess.run(
             [sys.executable, str(SCRIPTS / "xp.py"), "plan", "--level", "1", "--players", "1",
-             "--monsters", "kobold:1/8:3"], capture_output=True, text=True, check=True).stdout
+             "--monsters", "kobold:1/8:3"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
         self.assertIn("TOO HARD", out)
         self.assertIn("up to 1× kobold", out)
 
