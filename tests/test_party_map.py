@@ -32,7 +32,7 @@ class PartyMapTest(unittest.TestCase):
         self.assertNotIn("view", c({"image": "m.png", "x": .5, "y": .5, "view": {"x": "a"}}))
 
     def test_it_is_saved_with_the_campaign_and_wired_everywhere(self):
-        self.assertIn('"turn_order", "place")', APP)                    # persisted and restored per campaign
+        self.assertIn('"turn_order", "place", "fight")', APP)                    # persisted and restored per campaign
         self.assertIn('_current_stats["place"] = _clean_place(data["place"])', APP)
         push = (D / "push_stats.py").read_text(encoding="utf-8")
         for needle in ('"--place"', "_resolve_place_image(place)", 'payload["place"] = place'):

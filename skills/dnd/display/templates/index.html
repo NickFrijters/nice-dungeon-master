@@ -3187,6 +3187,113 @@
   .pr-chip-x { border: none; background: rgba(0,0,0,.18); color: #1a1208; border-radius: 50%; width: 16px; height: 16px; line-height: 14px;
     padding: 0; cursor: pointer; font-size: 13px; }
   #cb-order { grid-column: 1 / -1; display: flex; gap: 8px; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 6px; }
+
+  /* ── Initiative bar: a disc per creature, who acts now and who is next ── */
+  #cb-order { padding-top: 10px; }
+  #cb-order .cb-card { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 12px 7px 7px; min-width: 0; cursor: default; }
+  #cb-order .cb-card .cb-card-txt { min-width: 0; flex: 1; }
+  #cb-order .cb-card .cb-card-name { max-width: 118px; }
+  .cb-av { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font: 700 11px 'Cinzel', serif; color: #1a1208; border: 2px solid rgba(115,200,125,1); background: radial-gradient(circle at 35% 30%, #d9f0d0, #7fbf86 70%);
+    box-shadow: 0 2px 4px rgba(0,0,0,.6); }
+  .cb-card.enemy .cb-av { border-color: rgba(230,90,80,1); background: radial-gradient(circle at 35% 30%, #f6d0c8, #d8706a 70%); }
+  .cb-card.ally .cb-av { border-color: rgba(110,190,150,1); background: radial-gradient(circle at 35% 30%, #d4efe6, #78b89c 70%); }
+  .cb-card .cb-card-fill.bloodied { background: rgba(230,170,70,.95); }
+  .cb-card.enemy .cb-card-fill.bloodied { background: rgba(200,60,50,.95); }
+  .cb-tag { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 0 7px; border-radius: 8px; white-space: nowrap;
+    font: 700 9px 'Cinzel', serif; letter-spacing: 1.5px; text-transform: uppercase; line-height: 15px;
+    color: rgba(235,215,160,.95); background: rgba(30,22,10,.95); border: 1px solid rgba(180,140,60,.6); }
+  .cb-card.current .cb-tag { color: #1a1208; background: rgba(255,215,110,1); border-color: rgba(255,235,170,1); box-shadow: 0 0 10px rgba(255,205,90,.7); }
+  .cb-card.next { border-color: rgba(235,205,120,.7); }
+  .cb-card.down .cb-tag { color: rgba(240,150,140,.95); border-color: rgba(200,80,70,.6); text-decoration: none; }
+  .cb-card.down { text-decoration: none; }
+  .cb-card.down .cb-card-name { text-decoration: line-through; }
+  .cb-card.down:not(.enemy) { opacity: .85; filter: none; border-color: rgba(230,90,80,.9); animation: cbDying 1.4s ease-in-out infinite; }
+  @keyframes cbDying { 50% { box-shadow: 0 0 14px rgba(230,70,60,.7); } }
+  body.cb-arming #cb-order .cb-card { cursor: crosshair; }
+  /* ── The turn banner: sweeps over the map when the turn passes ── */
+  #cb-banner { position: absolute; left: 0; right: 0; top: 50%; z-index: 11; pointer-events: none; text-align: center; padding: 14px 20px 16px;
+    transform: translateY(-50%) scaleY(0); opacity: 0; font-family: 'Cinzel', serif;
+    background: linear-gradient(90deg, transparent, rgba(20,14,6,.92) 18%, rgba(20,14,6,.92) 82%, transparent);
+    border-top: 1px solid rgba(255,215,110,.0); border-bottom: 1px solid rgba(255,215,110,.0); }
+  #cb-banner.show { animation: cbBanner 2.4s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes cbBanner { 0% { opacity: 0; transform: translateY(-50%) scaleY(0); } 12% { opacity: 1; transform: translateY(-50%) scaleY(1); }
+    80% { opacity: 1; transform: translateY(-50%) scaleY(1); } 100% { opacity: 0; transform: translateY(-50%) scaleY(.6); } }
+  #cb-banner .cbb-top { font-size: 13px; letter-spacing: 5px; text-transform: uppercase; color: rgba(235,205,120,.95); }
+  #cb-banner .cbb-name { font-size: 38px; line-height: 1.15; letter-spacing: 2px; color: rgba(255,240,195,1);
+    text-shadow: 0 0 18px rgba(255,200,90,.65), 0 2px 3px #000; animation: cbBannerName 2.4s ease-out; }
+  @keyframes cbBannerName { 0% { letter-spacing: 14px; opacity: 0; } 25% { letter-spacing: 2px; opacity: 1; } }
+  #cb-banner .cbb-sub { font: italic 16px 'EB Garamond', Georgia, serif; color: rgba(235,225,200,.9); margin-top: 2px; }
+  #cb-banner.enemy .cbb-name { color: rgba(255,200,190,1); text-shadow: 0 0 18px rgba(230,70,60,.75), 0 2px 3px #000; }
+  #cb-banner.enemy .cbb-top { color: rgba(240,130,120,.95); }
+  @media (prefers-reduced-motion: reduce) { #cb-banner.show { animation-duration: .01s; animation-delay: 0s; opacity: 0; } }
+  /* ── Aiming: line to the target with distance, the area of a spell ── */
+  #cb-aim { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
+  #cb-aim svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  #cb-aim svg line { stroke: rgba(255,215,110,.95); stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; filter: drop-shadow(0 1px 2px #000); }
+  #cb-aim svg circle { fill: none; stroke: rgba(255,215,110,.95); stroke-width: 3; filter: drop-shadow(0 0 4px rgba(255,200,90,.8)); }
+  #cb-aim svg.ok line, #cb-aim svg.ok circle { stroke: rgba(130,230,140,.95); }
+  #cb-aim svg.far line, #cb-aim svg.far circle { stroke: rgba(255,190,80,.95); }
+  #cb-aim svg.bad line, #cb-aim svg.bad circle { stroke: rgba(240,90,80,.95); }
+  .cb-aim-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 2px 9px; border-radius: 10px;
+    font: 700 12px 'Cinzel', serif; color: #1a1208; background: rgba(255,215,110,.96); box-shadow: 0 2px 6px rgba(0,0,0,.75); }
+  .cb-aim-label.ok { background: rgba(150,230,150,.96); } .cb-aim-label.far { background: rgba(255,195,90,.97); }
+  .cb-aim-label.bad { background: rgba(240,110,100,.97); color: #fff; }
+  .cb-aoe { position: absolute; box-sizing: border-box; background: rgba(255,120,40,.30); box-shadow: inset 0 0 0 1px rgba(255,170,80,.55); }
+  .cb-aoe-ring { position: absolute; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255,170,70,.95);
+    background: radial-gradient(circle, rgba(255,210,120,.22), rgba(255,110,30,.12) 70%, rgba(255,80,20,.25)); box-shadow: 0 0 22px rgba(255,130,40,.55); }
+  .cb-aoe-ring.bad { border-color: rgba(220,220,220,.6); background: none; box-shadow: none; }
+  .cb-aoe.bad { background: rgba(160,160,160,.22); box-shadow: inset 0 0 0 1px rgba(220,220,220,.35); }
+  .cb-caught { position: absolute; box-sizing: border-box; border-radius: 50%; border: 3px solid rgba(255,90,60,1); box-shadow: 0 0 14px rgba(255,90,60,.9);
+    animation: cbCaught .8s ease-in-out infinite alternate; }
+  .cb-caught.friend { border-color: rgba(255,215,110,1); box-shadow: 0 0 14px rgba(255,215,110,.9); border-style: dashed; }
+  @keyframes cbCaught { to { transform: scale(1.08); } }
+  #cb-map .cb-token.aim-ok { box-shadow: 0 0 0 3px rgba(130,230,140,.95), 0 0 14px rgba(130,230,140,.7); }
+  #cb-map .cb-token.aim-far { box-shadow: 0 0 0 3px rgba(255,190,80,.95), 0 0 14px rgba(255,190,80,.7); }
+  #cb-map .cb-token.aim-bad { opacity: .45; box-shadow: none; }
+  /* ── The fight log: the line under the map, newest first ── */
+  #cb-legend { min-width: 0; overflow: hidden; }
+  .cb-log { margin-left: auto; display: flex; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+  .cb-log-row { display: inline-flex; gap: 6px; align-items: baseline; padding: 1px 9px; border-radius: 10px; white-space: nowrap;
+    font: 13px/1.35 'EB Garamond', Georgia, serif; letter-spacing: 0; color: rgba(230,215,185,.9); background: rgba(0,0,0,.4); border: 1px solid rgba(180,140,60,.25); }
+  .cb-log-row:not(.newest) { opacity: .7; }
+  .cb-log-row.newest { animation: cbLogIn .9s ease-out; border-color: rgba(255,215,110,.6); }
+  @keyframes cbLogIn { from { background: rgba(255,215,110,.45); transform: translateY(-4px); } }
+  .cb-log-n { font: 700 12px 'Cinzel', serif; color: rgba(240,120,105,1); }
+  .cb-log-row.heal .cb-log-n, .cb-log-row.up .cb-log-n { color: rgba(130,220,140,1); }
+  .cb-log-row.down { color: rgba(255,225,150,1); border-color: rgba(230,90,80,.6); }
+  .cb-card.down.enemy .cb-av { font-family: 'Segoe UI Symbol', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif; font-size: 15px; }
+  /* ── Victory screen ── */
+  #cb-victory { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(5,3,1,.72);
+    opacity: 0; pointer-events: none; transition: opacity .5s; backdrop-filter: blur(3px); }
+  #cb-victory.show { opacity: 1; pointer-events: auto; }
+  .cbv-card { position: relative; overflow: hidden; max-width: min(900px, 92vw); padding: 30px 40px 26px; border-radius: 14px; text-align: center;
+    background: linear-gradient(180deg, rgba(42,30,14,.97), rgba(16,11,5,.98)); border: 1px solid rgba(255,215,110,.7);
+    box-shadow: 0 0 60px rgba(255,190,80,.25), 0 20px 60px rgba(0,0,0,.8); transform: scale(.9); transition: transform .5s cubic-bezier(.2,.9,.3,1.3); }
+  #cb-victory.show .cbv-card { transform: scale(1); }
+  .cbv-rays { position: absolute; left: 50%; top: 46px; width: 700px; height: 700px; margin-left: -350px; margin-top: -350px; pointer-events: none; opacity: .35;
+    background: repeating-conic-gradient(rgba(255,215,110,.35) 0 6deg, transparent 6deg 18deg); animation: cbRays 30s linear infinite;
+    -webkit-mask-image: radial-gradient(circle, #000 0, transparent 60%); mask-image: radial-gradient(circle, #000 0, transparent 60%); }
+  @keyframes cbRays { to { transform: rotate(360deg); } }
+  #cb-victory.defeat .cbv-rays, #cb-victory.over .cbv-rays { display: none; }
+  .cbv-title { position: relative; font: 700 54px/1.1 'Cinzel', serif; letter-spacing: 4px; color: rgba(255,230,160,1);
+    text-shadow: 0 0 24px rgba(255,190,80,.7), 0 3px 4px #000; }
+  #cb-victory.defeat .cbv-title { color: rgba(240,150,140,1); text-shadow: 0 0 24px rgba(220,60,50,.6), 0 3px 4px #000; }
+  #cb-victory.over .cbv-title { font-size: 38px; }
+  .cbv-sub { position: relative; margin-top: 6px; font: italic 18px 'EB Garamond', Georgia, serif; color: rgba(235,220,190,.92); }
+  .cbv-heroes { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 22px; }
+  .cbv-hero { position: relative; width: 170px; padding: 14px 14px 10px; border-radius: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(180,140,60,.35); }
+  .cbv-hero.mvp { border-color: rgba(255,215,110,1); box-shadow: 0 0 18px rgba(255,200,90,.45); }
+  .cbv-av { width: 46px; height: 46px; margin: 0 auto 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font: 700 16px 'Cinzel', serif; color: #1a1208; border: 3px solid rgba(115,200,125,1); background: radial-gradient(circle at 35% 30%, #d9f0d0, #7fbf86 70%); }
+  .cbv-hero.mvp .cbv-av { border-color: rgba(255,215,110,1); box-shadow: 0 0 14px rgba(255,205,90,.8); }
+  .cbv-name { font: 700 13px 'Cinzel', serif; color: rgba(255,235,180,1); margin-bottom: 4px; }
+  .cbv-mvp { font: 700 9px 'Cinzel', serif; letter-spacing: 1.5px; text-transform: uppercase; color: #1a1208; background: rgba(255,215,110,1);
+    display: inline-block; padding: 1px 8px; border-radius: 8px; margin-bottom: 6px; }
+  .cbv-stat { display: flex; justify-content: space-between; font: 14px 'EB Garamond', Georgia, serif; color: rgba(225,210,180,.9); padding: 1px 0; }
+  .cbv-stat b { font-family: 'Cinzel', serif; color: rgba(255,235,170,1); }
+  .cbv-close { position: relative; margin-top: 22px; font: 700 13px 'Cinzel', serif; letter-spacing: 2px; color: #1a1208; background: rgba(255,215,110,1);
+    border: none; border-radius: 18px; padding: 8px 22px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.6); }
   .cb-round { align-self: center; font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
     color: rgba(235,205,120,.95); padding: 0 12px 0 4px; white-space: nowrap; }
   .cb-round b { display: block; font-size: 22px; letter-spacing: 0; line-height: 1; color: rgba(255,235,170,1); }
@@ -7155,6 +7262,7 @@ let _cbPrevHp = {};
 let _cbPrevPos = {};   // where each token stood at the last draw: it glides from there to its new square
 function _updateCombat(stats) {
   if ('combat' in stats) _combatState = stats.combat || null;
+  if ('fight' in stats || 'turn_order' in stats) _cbFight = stats.fight || null;
   const to = ('turn_order' in stats && !stats.turn_order) ? null : _currentTurnOrder;
   const on = !!(to && _orderNames(to.order).length);
   const wasCombat = document.body.classList.contains('combat');
@@ -7164,9 +7272,11 @@ function _updateCombat(stats) {
   if (on !== wasCombat) {   // the story area becomes a short strip (or a full page again): keep the newest text in view
     [60, 400].forEach(ms => setTimeout(() => { const ts = document.getElementById('text-scroll'); if (ts) ts.scrollTop = ts.scrollHeight; }, ms));
   }
-  if (!on) { if (_cbArmed) _cbDisarm(); _cbRenderChips(); return; }
+  if (!on) { if (_cbArmed) _cbDisarm(); _cbRenderChips(); _cbLastTurn = null; _cbBooted = true; return; }
   _renderCombat(to);
   _cbRenderChips();
+  _cbTurnChanged(to, wasCombat);
+  _cbBooted = true;
 }
 // HP of a combatant by name: party from the sheet data, enemies from the board.
 // Friendly NPCs in the fight (Linan Swift next to Milo): the DM's `allies` list, plus any friendly token that is not a player.
@@ -7196,16 +7306,25 @@ function _renderCombat(to) {
   const bar = document.getElementById('cb-order');
   bar.textContent = '';
   const rd = document.createElement('div'); rd.className = 'cb-round'; rd.innerHTML = 'Round<b></b>'; rd.querySelector('b').textContent = to.round ?? 1; bar.appendChild(rd);
+  const nextName = _cbNextName(to);
   _orderNames(to.order).forEach(n => {
-    const h = _cbHp(n);
+    const h = _cbHp(n), side = _cbSide(n), out = h.hp === 0;
     const c = document.createElement('div');
-    c.className = 'cb-card' + (h.pc ? '' : ' enemy') + (n === to.current ? ' current' : '') + (h.hp === 0 ? ' down' : '');
-    const nm = document.createElement('div'); nm.className = 'cb-card-name'; nm.textContent = n; c.appendChild(nm);
+    c.className = 'cb-card ' + side + (h.pc ? '' : ' enemy') + (n === to.current ? ' current' : '') + (n === nextName ? ' next' : '') + (out ? ' down' : '');
+    c.title = n + (h.max ? ' · ' + h.hp + '/' + h.max + ' HP' : '');
+    const av = document.createElement('div'); av.className = 'cb-av'; av.textContent = out && !h.pc ? '\u2620' : _cbInitials(n);
+    const tx = document.createElement('div'); tx.className = 'cb-card-txt';
+    const nm = document.createElement('div'); nm.className = 'cb-card-name'; nm.textContent = n; tx.appendChild(nm);
     if (h.max) {
       const b = document.createElement('div'); b.className = 'cb-card-bar';
       const f = document.createElement('div'); f.className = 'cb-card-fill'; f.style.width = Math.max(0, Math.min(100, 100 * h.hp / h.max)) + '%';
-      b.appendChild(f); c.appendChild(b);
+      if (h.hp > 0 && h.hp <= h.max / 2) f.classList.add('bloodied');
+      b.appendChild(f); tx.appendChild(b);
     }
+    c.append(av, tx);
+    const tag = n === to.current ? 'Now' : (n === nextName ? 'Next' : (out ? (h.pc ? 'Dying' : 'Defeated') : ''));
+    if (tag) { const t = document.createElement('span'); t.className = 'cb-tag'; t.textContent = tag; c.appendChild(t); }
+    c.addEventListener('click', () => { if (_cbArmed) _cbArmTarget(n); });
     bar.appendChild(c);
   });
   // Party and enemy HP
@@ -7270,6 +7389,7 @@ function _renderCombat(to) {
     const s = document.createElement('span'); s.textContent = '1 square = 5 ft'; lg.appendChild(s);
     const d = document.createElement('span'); d.textContent = 'Drag a token to move it'; lg.appendChild(d);
   }
+  _cbRenderLog(lg);
   _renderCombatMap(to);
 }
 // The same movement rules as the server (_TERRAIN_BLOCK / _TERRAIN_SLOW): what blocks or slows on the map LOOKS like it.
@@ -7341,7 +7461,7 @@ function _cbCellText(m, x, y) {
 function _cbHover(ev) {
   const map = document.getElementById('cb-map'), m = _combatState && _combatState.map;
   let tip = document.getElementById('cb-tip');
-  if (!map || !m || !map._geom || _cbDragging) { if (tip) tip.style.display = 'none'; return; }
+  if (!map || !m || !map._geom || _cbDragging || _cbArmed) { if (tip) tip.style.display = 'none'; return; }
   const { cell, pad } = map._geom, r = map.getBoundingClientRect(), sc = r.width / map.offsetWidth || 1;
   const x = Math.floor(((ev.clientX - r.left) / sc - pad) / cell), y = Math.floor(((ev.clientY - r.top) / sc - pad) / cell);
   if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) { if (tip) tip.style.display = 'none'; return; }
@@ -7618,6 +7738,7 @@ function _renderCombatMap(to) {
     const h = _cbHp(tk.name);
     const t = document.createElement('div');
     t.className = 'cb-token ' + tk.side + (tk.name === to.current ? ' current' : '') + (h.hp === 0 ? ' down' : '');
+    t.dataset.name = tk.name;
     t.textContent = tk.name.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(w => w && !/^\d+$/.test(w)).map(w => w[0]).join('').slice(0, 2).toUpperCase() +
       (/\d+$/.test(tk.name) ? tk.name.match(/\d+$/)[0] : '');
     t.title = tk.name + (h.max ? ' (' + h.hp + '/' + h.max + ' HP)' : '');
@@ -7666,16 +7787,331 @@ function _renderCombatMap(to) {
     _cbPrevPos[tk.name] = { x: tk.x, y: tk.y };
     if (h.hp != null) _cbPrevHp[tk.name] = h.hp;
   });
+  if (_cbArmed) _cbMarkRange(map, m);
 }
 // Hovering a token shows who it is in the line under the map.
 function _cbInspect(tk, h) {
   const lg = document.getElementById('cb-legend'); if (!lg) return;
   let el = lg.querySelector('.cb-inspect');
   if (!tk) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('span'); el.className = 'cb-inspect'; el.style.color = 'rgba(255,235,170,1)'; lg.appendChild(el); }
+  if (!el) { el = document.createElement('span'); el.className = 'cb-inspect'; el.style.color = 'rgba(255,235,170,1)'; lg.insertBefore(el, lg.querySelector('.cb-log')); }
   el.textContent = tk.name + (h && h.max ? ' · ' + h.hp + '/' + h.max + ' HP' : '') + ' · speed ' + _cbSpeedFt(tk) + ' ft' +
     ((tk.conditions || []).length ? ' · ' + tk.conditions.join(', ') : '');
 }
+// ── Combat at a glance: who acts now and next, a banner when the turn passes, the fight log, the victory screen ──
+let _cbLastTurn = null;     // 'round|current' at the last draw: a change shows the turn banner
+let _cbBooted = false;      // the first board after the page opens is not a new turn
+let _cbFight = null;        // the display's own log of this fight (hits, heals, who fell), from the server
+function _cbInitials(name) {
+  const s = String(name || '');
+  return s.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(w => w && !/^\d+$/.test(w)).map(w => w[0]).join('').slice(0, 2).toUpperCase() +
+    (/\d+$/.test(s) ? s.match(/\d+$/)[0] : '');
+}
+function _cbSide(name) { const h = _cbHp(name); return h.pc ? (h.ally ? 'ally' : 'pc') : 'enemy'; }
+function _cbOut(name) { const h = _cbHp(name); return h.hp === 0; }
+// The next creature that will act: defeated enemies are skipped, like /turn/next does.
+function _cbNextName(to) {
+  const order = _orderNames(to.order), i = order.indexOf(to.current);
+  if (i < 0) return null;
+  for (let s = 1; s < order.length; s++) {
+    const n = order[(i + s) % order.length], h = _cbHp(n);
+    if (h.hp === 0 && !h.pc) continue;
+    return n;
+  }
+  return null;
+}
+function _cbBanner(to, kind) {
+  const wrap = document.getElementById('cb-map-wrap'); if (!wrap || !to.current) return;
+  let b = document.getElementById('cb-banner');
+  if (!b) { b = document.createElement('div'); b.id = 'cb-banner'; b.setAttribute('aria-live', 'polite'); }
+  if (b.parentNode !== wrap) wrap.appendChild(b);
+  const side = _cbSide(to.current), first = to.current.split(' ')[0];
+  b.textContent = '';
+  const top = document.createElement('div'); top.className = 'cbb-top';
+  top.textContent = kind === 'start' ? 'Battle!' : (kind === 'round' ? 'Round ' + (to.round ?? 1) : (side === 'enemy' ? 'Enemy turn' : 'Next up'));
+  const nm = document.createElement('div'); nm.className = 'cbb-name'; nm.textContent = to.current;
+  const sub = document.createElement('div'); sub.className = 'cbb-sub';
+  sub.textContent = side === 'enemy' ? 'The DM moves ' + to.current + '.'
+    : (side === 'ally' ? first + ' fights at your side.' : first + ': drag your token, pick an attack or spell, then press GO.');
+  b.append(top, nm, sub);
+  b.className = side;
+  void b.offsetWidth;                     // restart the animation
+  b.classList.add('show');
+  clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), kind === 'start' ? 3200 : 2400);
+}
+function _cbTurnChanged(to, wasCombat) {
+  const key = (to.round ?? 1) + '|' + to.current;
+  const prev = _cbLastTurn;
+  _cbLastTurn = key;
+  if (!_cbBooted || key === prev) return;
+  if (!wasCombat) _cbBanner(to, 'start');
+  else if (prev && String(prev.split('|')[0]) !== String(to.round ?? 1)) _cbBanner(to, 'round');
+  else _cbBanner(to, 'turn');
+}
+// The last few things that happened, newest first, in the line under the map.
+function _cbRenderLog(lg) {
+  const log = ((_cbFight && _cbFight.log) || []).slice(-6).reverse();
+  if (!log.length) return;
+  const box = document.createElement('div'); box.className = 'cb-log'; box.title = 'What happened in this fight, newest first';
+  log.forEach((e, i) => {
+    const row = document.createElement('span'); row.className = 'cb-log-row ' + e.k + ' ' + (e.side || '') + (i === 0 ? ' newest' : '');
+    const t = document.createElement('span'); t.className = 'cb-log-t';
+    const by = e.a && e.a !== e.t ? (_playerData[e.a] ? e.a.split(' ')[0] : e.a) : '';
+    if (e.k === 'down') t.textContent = e.side === 'enemy' ? (by ? by + ' fells ' + e.t : e.t + ' is defeated') : e.t + ' goes down!';
+    else if (e.k === 'up') t.textContent = e.t + ' is back up';
+    else if (e.k === 'heal') t.textContent = by ? by + ' heals ' + e.t : e.t + ' recovers';
+    else t.textContent = by ? by + ' → ' + e.t : e.t;
+    const n = document.createElement('b'); n.className = 'cb-log-n'; n.textContent = (e.d > 0 ? '+' : '\u2212') + Math.abs(e.d);
+    row.append(t, n); box.appendChild(row);
+  });
+  lg.appendChild(box);
+  while (box.children.length > 1 && lg.scrollWidth > lg.clientWidth + 1) box.removeChild(box.lastChild);   // only what fits
+}
+// The fight is over: what everybody did, on every screen, until someone closes it.
+function _cbVictory(sum) {
+  if (!sum) return;
+  let ov = document.getElementById('cb-victory');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'cb-victory'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Fight summary'); document.body.appendChild(ov); }
+  ov.textContent = ''; ov.className = sum.outcome || 'over';
+  const card = document.createElement('div'); card.className = 'cbv-card';
+  const rays = document.createElement('div'); rays.className = 'cbv-rays'; card.appendChild(rays);
+  const h = document.createElement('div'); h.className = 'cbv-title';
+  h.textContent = sum.outcome === 'victory' ? 'Victory!' : (sum.outcome === 'defeat' ? 'Defeat' : 'The fight is over');
+  const mins = Math.round((sum.seconds || 0) / 60);
+  const sub = document.createElement('div'); sub.className = 'cbv-sub';
+  sub.textContent = [sum.rounds + (sum.rounds === 1 ? ' round' : ' rounds'),
+    sum.enemies ? (sum.defeated || []).length + ' of ' + sum.enemies + ' foes defeated' : '',
+    mins >= 1 ? mins + ' min at the table' : ''].filter(Boolean).join(' · ');
+  card.append(h, sub);
+  const grid = document.createElement('div'); grid.className = 'cbv-heroes';
+  (sum.heroes || []).forEach(hr => {
+    const c = document.createElement('div'); c.className = 'cbv-hero' + (hr.name === sum.mvp ? ' mvp' : '');
+    const av = document.createElement('div'); av.className = 'cbv-av'; av.textContent = _cbInitials(hr.name);
+    const nm = document.createElement('div'); nm.className = 'cbv-name'; nm.textContent = hr.name;
+    c.append(av, nm);
+    if (hr.name === sum.mvp) { const cr = document.createElement('div'); cr.className = 'cbv-mvp'; cr.textContent = 'Hero of the fight'; c.appendChild(cr); }
+    [['Damage dealt', hr.dealt], ['Foes felled', hr.downs], ['Healing', hr.healed], ['Damage taken', hr.taken]].forEach(([k, v]) => {
+      if (!v && (k === 'Healing' || k === 'Foes felled')) return;
+      const st = document.createElement('div'); st.className = 'cbv-stat';
+      const a = document.createElement('span'); a.textContent = k; const b = document.createElement('b'); b.textContent = v || 0;
+      st.append(a, b); c.appendChild(st);
+    });
+    grid.appendChild(c);
+  });
+  if (grid.children.length) card.appendChild(grid);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cbv-close'; btn.textContent = 'Back to the story';
+  card.appendChild(btn);
+  ov.appendChild(card);
+  const close = () => { ov.classList.remove('show'); clearTimeout(ov._t); };
+  btn.addEventListener('click', close);
+  ov.onclick = e => { if (e.target === ov) close(); };
+  requestAnimationFrame(() => ov.classList.add('show'));
+  clearTimeout(ov._t); ov._t = setTimeout(close, 30000);
+}
+
+// ── Aiming: range of the weapon or spell, a line to the target, and the area of a spell like Fireball ────────
+const _cbReachCache = {};
+function _cbNoteFor(actor, kind, name) {
+  if (kind !== 'attack') return '';
+  const p = _playerData[actor], a = ((p && p.sheet && p.sheet.attacks) || []).find(x => x && x.name === name);
+  if (!a) return '';
+  return ['range', 'notes', 'type', 'properties', 'reach'].map(k => Array.isArray(a[k]) ? a[k].join(' ') : (a[k] || '')).join(' ').trim();
+}
+function _cbFetchReach(kind, name, note) {
+  const key = kind + '|' + name + '|' + note;
+  if (_cbReachCache[key]) return Promise.resolve(_cbReachCache[key]);
+  const q = new URLSearchParams(); q.append('kind', kind); q.append('name', name); q.append('note', note);
+  return fetch('/combat/reach?' + q.toString()).then(r => r.json()).then(j => (_cbReachCache[key] = (j.items || [])[0] || null)).catch(() => null);
+}
+function _cbAttacker(m) {
+  const a = _cbArmed && ((m && m.tokens) || []).find(t => t.name === _cbArmed.actor);
+  return a ? (a.plan ? { ...a, x: a.plan.x, y: a.plan.y } : a) : null;
+}
+// 5e distance between two creatures: squares between their closest edges, diagonals 5 ft.
+function _cbGapFt(a, b) {
+  const as = a.size || 1, bs = b.size || 1;
+  const gx = Math.max(0, b.x - (a.x + as - 1), a.x - (b.x + bs - 1)), gy = Math.max(0, b.y - (a.y + as - 1), a.y - (b.y + bs - 1));
+  return Math.max(gx, gy) * 5;
+}
+function _cbVerdict(info, ft, att, tg, m) {
+  if (!info || !info.known || info.range == null || info.range === 0) return { cls: '', text: '' };
+  if (info.melee) {
+    if (ft <= info.range) return { cls: 'ok', text: 'in reach' };
+    if (info.long && ft <= info.long) return ft <= (info.thrown || 0) ? { cls: 'ok', text: 'thrown' } : { cls: 'far', text: 'thrown, long range: disadvantage' };
+    return { cls: 'bad', text: 'out of reach' };
+  }
+  let v = ft <= info.range ? { cls: 'ok', text: 'in range' } : (info.long && ft <= info.long ? { cls: 'far', text: 'long range: disadvantage' } : { cls: 'bad', text: 'out of range' });
+  if (v.cls !== 'bad' && _cbArmed && _cbArmed.kind === 'attack' && ft > 5) {   // shooting with a foe next to you
+    const foe = ((m && m.tokens) || []).some(o => o !== tg && o.name !== att.name && o.side !== att.side && !_cbOut(o.name) && _cbGapFt(att, o) <= 5);
+    if (foe) v = { cls: 'far', text: v.text + ', enemy next to you: disadvantage' };
+  }
+  return v;
+}
+function _cbAreaText(info) {
+  const a = info && info.area; if (!a) return '';
+  return a.shape === 'line' ? a.size + '-ft line' : (a.shape === 'cone' ? a.size + '-ft cone' : (a.shape === 'cube' ? a.size + '-ft cube' : a.size + '-ft radius'));
+}
+// Which squares an area spell covers, aimed at (mx, my) in squares (fractions), from the attacker.
+function _cbAreaCells(m, att, info, mx, my) {
+  const a = info.area, S = a.size / 5, W = (a.width || 5) / 5, asz = att.size || 1;
+  const acx = att.x + asz / 2, acy = att.y + asz / 2, cells = new Set();
+  const mine = (x, y) => x >= att.x && x < att.x + asz && y >= att.y && y < att.y + asz;
+  let anchor = null, inRange = true, ft = 0;
+  if (a.from === 'point') {
+    if (a.shape === 'cube') {
+      const x0 = Math.round(mx - S / 2), y0 = Math.round(my - S / 2);
+      for (let x = x0; x < x0 + S; x++) for (let y = y0; y < y0 + S; y++) cells.add(x + ',' + y);
+      anchor = { x: x0 + S / 2, y: y0 + S / 2 };
+    } else {
+      const px = Math.round(mx), py = Math.round(my);
+      for (let x = Math.floor(px - S); x <= px + S; x++) for (let y = Math.floor(py - S); y <= py + S; y++)
+        if (Math.hypot(x + .5 - px, y + .5 - py) <= S + 0.01) cells.add(x + ',' + y);
+      anchor = { x: px, y: py };
+    }
+    const gx = Math.max(0, att.x - anchor.x, anchor.x - (att.x + asz)), gy = Math.max(0, att.y - anchor.y, anchor.y - (att.y + asz));
+    ft = Math.round(Math.max(gx, gy)) * 5;
+    inRange = info.range == null || ft <= info.range;
+  } else if (a.from === 'aura') {
+    for (let x = 0; x < m.cols; x++) for (let y = 0; y < m.rows; y++)
+      if (!mine(x, y) && Math.max(Math.abs(x + .5 - acx), Math.abs(y + .5 - acy)) <= S + asz / 2 + 0.01) cells.add(x + ',' + y);
+  } else {
+    let dx = mx - acx, dy = my - acy; const len = Math.hypot(dx, dy);
+    if (len < 0.3) return { cells, anchor: null, inRange: true, ft: 0 };
+    dx /= len; dy /= len;
+    if (a.shape === 'cube') {                            // Thunderwave: a cube against the caster, on the side aimed at
+      const o = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)), ox = Math.round(Math.cos(o * Math.PI / 4)), oy = Math.round(Math.sin(o * Math.PI / 4));
+      const x0 = ox > 0 ? att.x + asz : (ox < 0 ? att.x - S : att.x + Math.floor((asz - S) / 2));
+      const y0 = oy > 0 ? att.y + asz : (oy < 0 ? att.y - S : att.y + Math.floor((asz - S) / 2));
+      for (let x = x0; x < x0 + S; x++) for (let y = y0; y < y0 + S; y++) cells.add(x + ',' + y);
+    } else {
+      for (let x = 0; x < m.cols; x++) for (let y = 0; y < m.rows; y++) {
+        if (mine(x, y)) continue;
+        const vx = x + .5 - acx, vy = y + .5 - acy, along = vx * dx + vy * dy, perp = Math.abs(vx * dy - vy * dx);
+        if (along <= 0 || along > S + asz / 2) continue;
+        if (a.shape === 'line' ? perp <= W / 2 + 0.01 : perp <= along * 0.5 + 0.35) cells.add(x + ',' + y);
+      }
+    }
+  }
+  [...cells].forEach(k => { const [x, y] = k.split(',').map(Number); if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) cells.delete(k); });
+  return { cells, anchor, inRange, ft };
+}
+function _cbCaught(m, att, cells, info) {
+  return ((m && m.tokens) || []).filter(t => {
+    if (info.area.from !== 'point' && t.name === att.name) return false;
+    const s = t.size || 1;
+    for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) if (cells.has((t.x + i) + ',' + (t.y + j))) return true;
+    return false;
+  });
+}
+function _cbAimLayer(map) {
+  let l = map.querySelector('#cb-aim');
+  if (!l) { l = document.createElement('div'); l.id = 'cb-aim'; map.appendChild(l); }
+  return l;
+}
+function _cbAimClear() { const l = document.getElementById('cb-aim'); if (l) { l.textContent = ''; l._k = ''; } }
+// Called on every pointer move over the map while a weapon or spell is picked.
+function _cbAim(mx, my) {
+  const map = document.getElementById('cb-map'), m = _combatState && _combatState.map;
+  if (!map || !m || !map._geom || !_cbArmed) return;
+  const att = _cbAttacker(m), info = _cbArmed.info; if (!att) return;
+  const { cell, pad } = map._geom, layer = _cbAimLayer(map);
+  const cx = Math.floor(mx), cy = Math.floor(my);
+  const k = info && info.area ? Math.round(mx * 2) + ',' + Math.round(my * 2) : cx + ',' + cy;
+  if (layer._k === k) return;
+  layer._k = k; layer.textContent = '';
+  const label = (text, cls, x, y) => {
+    const d = document.createElement('div'); d.className = 'cb-aim-label ' + (cls || ''); d.textContent = text;
+    d.style.left = x + 'px'; d.style.top = y + 'px'; layer.appendChild(d);
+  };
+  if (info && info.area) {
+    const r = _cbAreaCells(m, att, info, mx, my), caught = _cbCaught(m, att, r.cells, info);
+    const cls = r.inRange ? 'ok' : 'bad';
+    r.cells.forEach(key => {
+      const [x, y] = key.split(',').map(Number);
+      const d = document.createElement('div'); d.className = 'cb-aoe ' + cls + ' ' + info.area.shape;
+      d.style.cssText = `left:${pad + x * cell}px;top:${pad + y * cell}px;width:${cell}px;height:${cell}px`; layer.appendChild(d);
+    });
+    if (r.anchor && info.area.shape === 'sphere') {        // the round edge of the blast
+      const o = document.createElement('div'), R = info.area.size / 5 * cell; o.className = 'cb-aoe-ring ' + cls;
+      o.style.cssText = `left:${pad + r.anchor.x * cell - R}px;top:${pad + r.anchor.y * cell - R}px;width:${2 * R}px;height:${2 * R}px`; layer.appendChild(o);
+    }
+    caught.forEach(t => {
+      const s = t.size || 1, d = document.createElement('div'); d.className = 'cb-caught ' + (t.side === att.side ? 'friend' : 'foe');
+      d.style.cssText = `left:${pad + t.x * cell - 3}px;top:${pad + t.y * cell - 3}px;width:${cell * s + 6}px;height:${cell * s + 6}px`; layer.appendChild(d);
+    });
+    const foes = caught.filter(t => t.side !== att.side).length, friends = caught.filter(t => t.side === att.side).length;
+    const txt = !r.inRange ? 'out of range (' + r.ft + ' ft, reaches ' + info.range + ')'
+      : (caught.length ? foes + (foes === 1 ? ' foe' : ' foes') + (friends ? ', ' + friends + (friends === 1 ? ' friend!' : ' friends!') : '') : 'nobody caught');
+    const lx = r.anchor ? r.anchor.x : mx, ly = r.anchor && info.area.shape === 'sphere' ? r.anchor.y - info.area.size / 5 : my - 0.9;   // on the rim, not over a token
+    label(txt, r.inRange ? (friends ? 'far' : 'ok') : 'bad', pad + lx * cell, pad + Math.max(0.3, ly) * cell);
+    return;
+  }
+  const tg = _cbTokenAt(m, cx, cy);
+  if (!tg || tg.name === att.name) return;
+  const ft = _cbGapFt(att, tg), v = _cbVerdict(info, ft, att, tg, m), cov = _cbCover(m, att, tg);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', map.offsetWidth); svg.setAttribute('height', map.offsetHeight); svg.setAttribute('class', 'cb-aim-line ' + v.cls);
+  const as = att.size || 1, ts = tg.size || 1;
+  const x1 = pad + (att.x + as / 2) * cell, y1 = pad + (att.y + as / 2) * cell, x2 = pad + (tg.x + ts / 2) * cell, y2 = pad + (tg.y + ts / 2) * cell;
+  const ln = document.createElementNS(NS, 'line');
+  ln.setAttribute('x1', x1); ln.setAttribute('y1', y1); ln.setAttribute('x2', x2); ln.setAttribute('y2', y2); svg.appendChild(ln);
+  const ring = document.createElementNS(NS, 'circle');
+  ring.setAttribute('cx', x2); ring.setAttribute('cy', y2); ring.setAttribute('r', cell * ts * 0.56); svg.appendChild(ring);
+  layer.appendChild(svg);
+  label(ft + ' ft' + (v.text ? ' · ' + v.text : '') + (cov ? ' · ' + _CB_COVER_NAME[cov] : ''), v.cls, (x1 + x2) / 2, (y1 + y2) / 2);
+}
+// Mark every creature as in range, at long range or out of range of what was picked.
+function _cbMarkRange(map, m) {
+  const att = _cbAttacker(m), info = _cbArmed && _cbArmed.info;
+  if (!att || !info || info.area || !info.known || info.range == null || info.range === 0) return;
+  map.querySelectorAll('.cb-token').forEach(el => {
+    const tk = (m.tokens || []).find(t => t.name === el.dataset.name);
+    if (!tk || tk.name === att.name || el.classList.contains('plan-ghost')) return;
+    el.classList.add('aim-' + (_cbVerdict(info, _cbGapFt(att, tk), att, tk, m).cls || 'ok'));
+  });
+}
+// Place an area spell where the pointer is (or on a creature picked in the list).
+function _cbPlaceArea(mx, my) {
+  const a = _cbArmed, m = _combatState && _combatState.map; if (!a || !m) return;
+  const att = _cbAttacker(m), info = a.info; if (!att || !info || !info.area) return;
+  const r = _cbAreaCells(m, att, info, mx, my);
+  if (!r.inRange) { _showToast(a.name + ' reaches ' + info.range + ' ft: that spot is ' + r.ft + ' ft away.', 3500, 'error'); return; }
+  if (!r.cells.size && info.area.from !== 'aura') return;
+  const caught = _cbCaught(m, att, r.cells, info);
+  const names = caught.map(t => t.name + (t.side === att.side ? ' (a friend!)' : ''));
+  const list = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'nobody';
+  const sq = _cbCell(Math.max(0, Math.min(m.cols - 1, Math.floor(mx))), Math.max(0, Math.min(m.rows - 1, Math.floor(my))));
+  let text;
+  if (info.area.from === 'aura') text = 'Casts ' + a.name + ' around themselves (' + info.area.size + ' ft): ' + list + (names.length ? ' inside it.' : ' inside it yet.');
+  else if (info.area.from === 'self') text = 'Casts ' + a.name + ' in a ' + _cbAreaText(info) + ' toward ' + sq + ': catches ' + list + '.';
+  else text = 'Casts ' + a.name + ' at ' + sq + ' (' + _cbAreaText(info) + '): catches ' + list + '.';
+  _cbDisarm();
+  _cbAddAct(a.actor, text);
+}
+// A click on the map while aiming: the area lands there, or the creature on that square is the target.
+function _cbAimClick(ev) {
+  const map = document.getElementById('cb-map'), m = _combatState && _combatState.map;
+  if (!map || !m || !map._geom || !_cbArmed) return;
+  const { cell, pad } = map._geom, r = map.getBoundingClientRect(), sc = r.width / map.offsetWidth || 1;
+  const mx = ((ev.clientX - r.left) / sc - pad) / cell, my = ((ev.clientY - r.top) / sc - pad) / cell;
+  if (_cbArmed.info && _cbArmed.info.area) { _cbPlaceArea(mx, my); return; }
+  const tk = _cbTokenAt(m, Math.floor(mx), Math.floor(my));
+  if (tk) _cbArmTarget(tk.name);
+}
+document.addEventListener('pointerdown', ev => {
+  if (!_cbArmed || ev.button > 0) return;
+  const map = document.getElementById('cb-map');
+  if (!map || !map.contains(ev.target) || (ev.target.closest && ev.target.closest('#cb-armed'))) return;
+  ev.preventDefault(); ev.stopPropagation();
+  _cbAimClick(ev);
+}, true);
+document.addEventListener('pointermove', ev => {
+  if (!_cbArmed) return;
+  const map = document.getElementById('cb-map');
+  if (!map || !map._geom || !map.contains(ev.target)) { _cbAimClear(); return; }
+  const { cell, pad } = map._geom, r = map.getBoundingClientRect(), sc = r.width / map.offsetWidth || 1;
+  _cbAim(((ev.clientX - r.left) / sc - pad) / cell, ((ev.clientY - r.top) / sc - pad) / cell);
+});
 // ── Turn building in combat ─────────────────────────────────────────────────
 // What a player does on the table becomes fixed text in their Party Input row (a chip they cannot edit, only
 // remove with its x); they can type more after it. A dragged token = a planned move. A weapon or spell clicked
@@ -7750,7 +8186,16 @@ window._relayHandlers.push(function(msg) {
 });
 // Weapon or spell picked on the sheet: now pick the target on the map (or the HP list).
 function _cbArm(actor, kind, name) {
-  _cbArmed = { actor, kind, name };
+  _cbArmed = { actor, kind, name, info: null };
+  const armed = _cbArmed;
+  _cbFetchReach(kind, name, _cbNoteFor(actor, kind, name)).then(info => {
+    if (_cbArmed !== armed) return;
+    armed.info = info;
+    const t = document.querySelector('#cb-armed .cb-armed-what');
+    if (t) t.textContent = _cbArmedText(armed);
+    _cbAimClear();
+    if (_combatState && _combatState.map) _renderCombatMap(_currentTurnOrder || {});
+  });
   document.body.classList.add('cb-arming');
   let bar = document.getElementById('cb-armed');
   if (!bar) {
@@ -7758,20 +8203,46 @@ function _cbArm(actor, kind, name) {
     const wrap = document.getElementById('cb-map-wrap'); (wrap || document.body).appendChild(bar);
   }
   bar.textContent = '';
-  const t = document.createElement('span');
-  t.textContent = actor + ': ' + name + ' — click the target';
+  const t = document.createElement('span'); t.className = 'cb-armed-what';
+  t.textContent = _cbArmedText(_cbArmed);
   const none = document.createElement('button'); none.type = 'button'; none.textContent = kind === 'spell' ? 'No target' : 'No target';
   none.addEventListener('click', () => _cbArmTarget(null));
   const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Cancel';
   cancel.addEventListener('click', _cbDisarm);
   bar.append(t, none, cancel);
 }
+function _cbArmedText(a) {
+  const i = a.info, first = String(a.actor).split(' ')[0];
+  if (i && i.area) return first + ': ' + a.name + ' · ' + _cbAreaText(i) + (i.area.from === 'aura' ? ' around you: click to cast' : (i.area.from === 'self' ? ': point where it goes, click' : (i.range ? ', ' + i.range + ' ft: click where it lands' : ': click where it lands')));
+  const r = i && i.known && i.range ? (i.melee ? (i.range > 5 ? ' · reach ' + i.range + ' ft' : ' · melee') : ' · ' + i.range + (i.long ? '/' + i.long : '') + ' ft') : '';
+  return first + ': ' + a.name + r + ' — click the target';
+}
 function _cbDisarm() {
+  const was = !!_cbArmed;
   _cbArmed = null; document.body.classList.remove('cb-arming');
   const bar = document.getElementById('cb-armed'); if (bar) bar.remove();
+  _cbAimClear();
+  if (was && _combatState && _combatState.map && document.body.classList.contains('combat')) _renderCombatMap(_currentTurnOrder || {});
 }
 function _cbArmTarget(target) {
   const a = _cbArmed; if (!a) return;
+  const m0 = _combatState && _combatState.map;
+  // an area spell picked from the list: it lands on that creature
+  if (a.info && a.info.area && target) {
+    const tg = m0 && (m0.tokens || []).find(t => t.name === target);
+    if (tg) { const s = tg.size || 1; _cbPlaceArea(tg.x + s / 2, tg.y + s / 2); return; }
+  }
+  // out of range or reach: say so and keep aiming (move closer first, or pick something else)
+  let rangeText = '';
+  const att0 = m0 && _cbAttacker(m0), tg0 = m0 && target && (m0.tokens || []).find(t => t.name === target);
+  if (att0 && tg0 && tg0 !== att0 && tg0.name !== att0.name && a.info) {
+    const ft = _cbGapFt(att0, tg0), v = _cbVerdict(a.info, ft, att0, tg0, m0);
+    if (v.cls === 'bad') {
+      _showToast(target + ' is ' + ft + ' ft away: ' + a.name + ' ' + (a.info.melee ? 'reaches ' : 'reaches ') + (a.info.long || a.info.range) + ' ft. Drag your token closer first.', 4000, 'error');
+      return;
+    }
+    rangeText = ' (' + ft + ' ft' + (v.cls === 'far' ? ', ' + v.text : '') + ')';
+  }
   _cbDisarm();
   const enemy = !!target && (((_combatState && _combatState.enemies) || []).some(e => e.name === target) ||
     ((_combatState && _combatState.map && _combatState.map.tokens) || []).some(t => t.name === target && t.side === 'enemy'));
@@ -7784,10 +8255,10 @@ function _cbArmTarget(target) {
   }
   const covText = cov ? ', ' + target + ' has ' + _CB_COVER_NAME[cov].replace(/[()]/g, '').replace(' +', ': +') : '';
   let text;
-  if (a.kind === 'attack') text = target ? 'Attacks ' + target + ' with ' + a.name + covText + '.' : 'Attacks with ' + a.name + '.';
+  if (a.kind === 'attack') text = target ? 'Attacks ' + target + ' with ' + a.name + rangeText + covText + '.' : 'Attacks with ' + a.name + '.';
   else if (!target) text = 'Casts ' + a.name + '.';
   else if (target === a.actor) text = 'Casts ' + a.name + ' on themselves.';
-  else text = 'Casts ' + a.name + (enemy ? ' at ' : ' on ') + target + covText + '.';
+  else text = 'Casts ' + a.name + (enemy ? ' at ' : ' on ') + target + rangeText + covText + '.';
   _cbAddAct(a.actor, text);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && _cbArmed) _cbDisarm(); });
@@ -9547,6 +10018,7 @@ function connect() {
         _stopAutorunCountdown();
       }
     }
+    if (payload.fight_over) { try { _cbVictory(payload.fight_over); } catch (_) {} }
     if (payload.effect_expired) {
       const ev = payload.effect_expired;
       renderEffectExpiredBlock(ev.owner, ev.name, ev.was_concentration);

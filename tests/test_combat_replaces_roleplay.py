@@ -53,7 +53,7 @@ class CombatReplacesRoleplayTest(unittest.TestCase):
 
     def test_load_drops_a_stale_fight(self):
         self.assertIn('if _state_md_combat(name) is False:', APP)
-        self.assertIn('for k in ("combat", "turn_order"):', APP)
+        self.assertIn('for k in ("combat", "turn_order", "fight"):', APP)
 
 
 if __name__ == "__main__":
