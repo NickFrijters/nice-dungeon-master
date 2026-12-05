@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Optional
@@ -204,6 +205,52 @@ def synthesize_strict(text: str, lang: str = "en", voice: str = "") -> bytes:
         raise TtsError(str(e)) from e
     cache_put(key, pcm)
     return pcm
+
+
+# ── Voice in pieces ─────────────────────────────────────────────────────────
+#: The first piece is short so the voice (and the text that waits for it) starts within a second or two; the rest
+#: follows in bigger pieces while the first one plays. One long block used to be synthesized whole before anything
+#: was heard or shown, which could take longer than the DM itself.
+FIRST_PIECE_CHARS = 140
+PIECE_CHARS = 320
+_SENTENCE_END = re.compile(r"(?<=[.!?\u2026])\s+|(?<=[.!?\u2026][\"'\u201d\u2019)])\s+|\n+")
+
+
+def split_for_voice(text: str) -> list:
+    """The text as pieces to voice one after another: a short first one (the first sentence, or two when the first
+    is only a few words), then up to PIECE_CHARS each, always cut at a sentence end. Joined they give the text back
+    (apart from whitespace between pieces). A sentence longer than a piece stays whole."""
+    text = (text or "").strip()[:MAX_TEXT_CHARS].strip()
+    if not text:
+        return []
+    sentences = [s.strip() for s in _SENTENCE_END.split(text) if s and s.strip()]
+    pieces, cur = [], ""
+    for s in sentences:
+        limit = FIRST_PIECE_CHARS if not pieces else PIECE_CHARS
+        if not cur:
+            cur = s
+        elif not pieces and len(cur) < 40 and len(cur) + 1 + len(s) <= FIRST_PIECE_CHARS:
+            cur += " " + s                                  # "Silence." alone is too short a first piece
+        elif pieces and len(cur) + 1 + len(s) <= limit:
+            cur += " " + s
+        else:
+            pieces.append(cur)
+            cur = s
+    if cur:
+        pieces.append(cur)
+    return pieces
+
+
+def is_cached(text: str, lang: str = "en") -> bool:
+    """Whether playing `text` needs no synthesis: stored whole (older clips) or every piece stored."""
+    text = (text or "").strip()[:MAX_TEXT_CHARS].strip()
+    if not text:
+        return False
+    d = cache_dir()
+    if (d / f"{cache_key(text, lang=lang)}.pcm").is_file():
+        return True
+    pieces = split_for_voice(text)
+    return bool(pieces) and all((d / f"{cache_key(p, lang=lang)}.pcm").is_file() for p in pieces)
 
 
 def stop_voice() -> None:

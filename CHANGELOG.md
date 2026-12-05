@@ -17,6 +17,13 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - The display writes a legal sheet itself (`scripts/character_builder.py`, on top of `character.py`): racial or background increases, HP (average above level 1, Dwarven Toughness), AC from the class's starting armor, saving throws, skills, attacks with the starting weapons, spell save DC, starting kit. It goes to the party and the roster, the Experience setting is saved, and an open game shows the character in the sidebar at once. A `[Menu]: character-created` line tells the DM to finish only what is still open (spells left to the DM, subclass above level 1, Expertise, the Character Pillar).
 - **Describe it, the DM builds it:** instead of the steps, type who the character is in a sentence or two; a `[Menu]: character-describe` line asks the DM to build a legal sheet from it.
 
+## [2.62.0] — 2026-12-04 — The voice starts after the first sentence, instant answers on every turn
+
+### Added
+- **The voice starts after the first sentence:** with spoken narration on, the text waits for its voice so both start together, and the voice used to be made for the whole block first (a long description kept the table waiting for many seconds after the DM had answered). The display now voices a block in pieces: a short first one that is ready in a second or two, then the rest while it plays. The text keeps pace with the voice as more of it arrives. Stored clips still play at once.
+- **Instant answer, details after, on every turn:** when an answer will be longer than about 60 words, the DM first sends one short line that reacts to what the players did (`turn.py ... --more`) and writes the rest while the table reads it; every screen shows "the DM continues..." under that line until the rest arrives. Before, only the start of a fight worked this way. An answer of more than 60 words sent in one go prints a reminder (`TIP:`) for the DM.
+- **The DM thinks a little shorter per turn:** the skill asks Claude Code for medium effort (`effort: medium`) while it runs a session, so each answer starts sooner.
+
 ## [2.61.0] — 2026-12-04 — ambient sound
 
 ### Added
