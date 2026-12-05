@@ -17,6 +17,8 @@ micro-save, the turn pointer, and optionally the autorun wait for the next playe
         [--resist half|double]                      (with --damage: swarms and resistances)
         [--more]            (instant answer, details after: this is the first line, the rest follows in the next call;
                              screens show "the DM continues..." under it. Never together with --wait or --pause)
+        [--choice "..." x4] (the party must decide: four options shown as buttons 1-4 in the Party Input, in a
+                             random order; typing your own action stays option 5)
         [--wait]            (then wait for the next players' input and print it, like autorun_wait.py)
 
 A long answer (more than LEAD_WORDS words outside combat) sent in one call prints a TIP: the table waited for all
@@ -54,6 +56,8 @@ def _run_send(argv, text):
 
 #: More words than this in one answer, without a first line sent ahead (--more), is a slow answer.
 LEAD_WORDS = 60
+#: How many options the DM offers whenever the party must decide (typing your own is the next number).
+CHOICES = 4
 _MORE_MARK = "dm_more_pending"
 
 
@@ -257,6 +261,8 @@ def main(argv=None) -> int:
     ap.add_argument("--resist", choices=["half", "double"], help="target resists (half damage, rounded down) or is vulnerable (double)")
     ap.add_argument("--pause", metavar="NEXT", help='beat by beat: show a Continue button ("Next: the kobolds attack") '
                                                      'and, with --wait, go on only when the table presses it')
+    ap.add_argument("--choice", action="append", default=[], metavar="ACTION",
+                    help="the party must decide: give four (3 obvious, 1 less obvious); shown as buttons 1-4, shuffled")
     # roll and resolve in the same call: write both outcomes, the script picks one
     ap.add_argument("--roll", help='dice for the action, e.g. "d20+5" or "d20+5 adv"')
     ap.add_argument("--vs", type=int, help="AC or DC to beat (equal or higher succeeds)")
@@ -399,6 +405,19 @@ def main(argv=None) -> int:
                 timeout=10, context=send._SSL_CTX)
         except Exception as e:
             print(f"turn.py: could not show the Continue button: {e}", file=sys.stderr)
+    choices = [c.strip() for c in a.choice if c and c.strip()]
+    if choices:
+        import random
+        random.shuffle(choices)             # the less obvious one is not always number 4
+        try:
+            _post_json_quiet("/choices", {"options": choices})
+        except Exception as e:
+            print(f"turn.py: could not show the options: {e}", file=sys.stderr)
+        if len(choices) != CHOICES:
+            print(f"TIP: {len(choices)} options shown; the table expects {CHOICES} (3 obvious, 1 less obvious).", flush=True)
+    elif a.wait and not a.pause and not a.more and not a.ask:
+        print(f"TIP: the party decides next but got no options. Next time add {CHOICES} --choice lines "
+              f"(3 obvious, 1 less obvious); typing their own stays option 5.", flush=True)
     if a.more:
         try:
             _post_json_quiet("/dm-more", {})

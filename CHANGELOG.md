@@ -10,6 +10,12 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.65.0] — 2026-12-05 — Four options whenever the party decides
+
+### Added
+- **Four options whenever the party decides:** every time the scene goes back to the players, the DM offers four short, flavourful actions (three obvious, one less obvious, in a random order). Every screen shows them in the Party Input under **What do you do?**; each character row has buttons **1** to **4** that fill in that row (tap again to take it back), and **5 your own** is still typing your own action. Tapping an option in the list fills it in for every character that has nothing yet. GO still sends the whole party's choices at once, so the DM waits for everybody as before. New narration or GO clears the options; a screen that opens while the party decides shows them too.
+- `turn.py --choice "..."` (four times) shows the options; it shuffles them and prints a `TIP:` when it waited for the party without any. New `POST /choices` endpoint. SKILL.md hard rule: four options whenever the party decides.
+
 ## [2.64.0] — 2026-12-04 — combat at a glance
 
 ### Added
