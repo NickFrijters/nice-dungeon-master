@@ -10,6 +10,33 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.67.0] — 2026-12-05 — startup always runs the newest version
+
+### Fixed
+- **Startup always runs the newest version.** Found in the 5 December playtest: an old display kept running next to the new one and kept answering, and pulling new code did not update the game `/dm:dnd` actually runs.
+  - The launcher now stops **every** running display before it starts (the last one it started, every display process, also on Windows where Git Bash could not see them, and whatever still listens on port 5001), waits until the port is free, and afterwards asks the display that answers which version it is. If an older one still answers it stops everything and starts again; if that fails it says so plainly. New `display/stop-displays.sh`, also used by `scripts/dev-restart.sh`.
+  - A display refuses to start when another one already answers on its port, instead of running beside it.
+  - The Main Menu warns **"This is an older version (2.64.0); version 2.67.0 is available"** when a newer version has been published, with what to do, and the version chip turns red. Checked in the background at most every 30 minutes; offline means no warning. `DND_UPDATE_CHECK=off` turns it off.
+  - New `scripts/sync.sh` for a computer that plays from a clone: pulls the latest code **and** updates the installed plugin (`claude plugin marketplace update` + `claude plugin update dm@nice-dungeon-master`), then says whether the installed version matches.
+
+## [2.66.0] — 2026-12-05 — Fights a solo character can survive
+
+### Added
+- **The DM sizes fights to the party that is really there:** before a planned fight, `xp.py plan` checks it against the player characters, the NPC allies fighting with them and the campaign's difficulty dial, and says OK or TOO HARD with how many of that monster fit (and how many with one more ally). One or two characters count every extra monster turn more heavily (the 5e rule for small parties), and a lone character at levels 1 to 4 gets a fight one step easier than the dial. A lone level 1 character against three kobolds now reads "TOO HARD: up to 1 kobold, 2 with an ally" before the fight starts. The DM trims the fight in the story (fewer foes, the rest hang back, flee or arrive later), never by fudging dice.
+- **Monsters play to the dial:** on easy and standard, enemies facing a lone character spread their attacks, run or give up when half of them fall, and at 0 HP turn away, take a captive or loot instead of finishing them off. Only on deadly do they fight to the end.
+- **Allies fight for real:** a friendly NPC present at a fight is a combatant: in the turn order and the Allies list, taking a real turn with their own stat block and dice (attack, Help for advantage, shield or drag a fallen character out of reach), and they can be hit and drop. Before a dangerous stretch in solo play the DM offers a fitting NPC companion; the player decides.
+
+## [2.65.1] — 2026-12-05 — Save & exit is asked only once
+
+### Fixed
+- **Save & exit no longer comes back:** after the DM had already saved, its next wait handed it the same "save & exit" request again, marked as never answered, so it saved a second time (playtest 5 December). Save & exit and Quit are answered by saving, not by anything on screen, so the wait now checks whether the campaign was saved since (its `state.md`, session log or summary changed) and then treats the request as handled. A request the DM really never saw (a wait that ran in the background) is still handed over once more.
+
+## [2.65.0] — 2026-12-05 — Four options whenever the party decides
+
+### Added
+- **Four options whenever the party decides:** every time the scene goes back to the players, the DM offers four short, flavourful actions (three obvious, one less obvious, in a random order). Every screen shows them in the Party Input under **What do you do?**; each character row has buttons **1** to **4** that fill in that row (tap again to take it back), and **5 your own** is still typing your own action. Tapping an option in the list fills it in for every character that has nothing yet. GO still sends the whole party's choices at once, so the DM waits for everybody as before. New narration or GO clears the options; a screen that opens while the party decides shows them too.
+- `turn.py --choice "..."` (four times) shows the options; it shuffles them and prints a `TIP:` when it waited for the party without any. New `POST /choices` endpoint. SKILL.md hard rule: four options whenever the party decides.
+
 ## [2.64.0] — 2026-12-04 — combat at a glance
 
 ### Added

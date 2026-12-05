@@ -9,7 +9,7 @@ Full step-by-step procedures for all `/dm:dnd` slash commands. Load this file at
 ## `/dm:dnd menu`
 Open the web **Main Menu**. After this, the player works in the browser and you only act on what the menu sends you.
 
-1. Start the display with the menu first: `bash ${CLAUDE_SKILL_DIR}/display/start-display.sh --menu` (LAN mode is the default, so the TV and other devices can connect). Set `_display_running = true`.
+1. Start the display with the menu first: `bash ${CLAUDE_SKILL_DIR}/display/start-display.sh --menu` (LAN mode is the default, so the TV and other devices can connect). Set `_display_running = true`. The launcher stops every older display first and checks that the one answering is this version; if it prints a `WARNING` about another version, tell the player that line in plain words before anything else.
 2. Tell the player to open the printed URL; it opens the Main Menu by itself.
 3. Enter the **menu wait**: the same blocking Bash call as the autorun wait (`python3 ${CLAUDE_SKILL_DIR}/display/autorun_wait.py`). No campaign is loaded yet, so there is no `state.md` flag to check; keep waiting until something arrives. If it times out empty, restart the wait silently.
 4. Menu requests arrive as lines starting with `[Menu]:`. Handle them like this:
@@ -724,6 +724,7 @@ Run `scripts/dice.py <notation>`. Display output verbatim. Examples: `d20`, `2d6
 
 ## `/dm:dnd combat start`
 1. Identify combatants; collect name, DEX mod, HP, AC, type (pc/npc) for each.
+   Include NPC allies on the party's side as combatants. If the fight was not checked yet, run `xp.py plan` first (see *Fights the party can survive* in SKILL.md) and trim it in the fiction when it says TOO HARD.
 2. Run `combat.py init '<JSON>'` — auto-roll initiative for every combatant including PCs. Display tracker and per-combatant roll breakdown.
 3. Send initiative to display:
    ```bash
