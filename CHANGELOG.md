@@ -17,6 +17,11 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - **Monsters play to the dial:** on easy and standard, enemies facing a lone character spread their attacks, run or give up when half of them fall, and at 0 HP turn away, take a captive or loot instead of finishing them off. Only on deadly do they fight to the end.
 - **Allies fight for real:** a friendly NPC present at a fight is a combatant: in the turn order and the Allies list, taking a real turn with their own stat block and dice (attack, Help for advantage, shield or drag a fallen character out of reach), and they can be hit and drop. Before a dangerous stretch in solo play the DM offers a fitting NPC companion; the player decides.
 
+## [2.65.1] — 2026-12-05 — Save & exit is asked only once
+
+### Fixed
+- **Save & exit no longer comes back:** after the DM had already saved, its next wait handed it the same "save & exit" request again, marked as never answered, so it saved a second time (playtest 5 December). Save & exit and Quit are answered by saving, not by anything on screen, so the wait now checks whether the campaign was saved since (its `state.md`, session log or summary changed) and then treats the request as handled. A request the DM really never saw (a wait that ran in the background) is still handed over once more.
+
 ## [2.65.0] — 2026-12-05 — Four options whenever the party decides
 
 ### Added
