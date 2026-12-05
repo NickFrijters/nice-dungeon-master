@@ -75,7 +75,6 @@ Found in the playtest of 5 December 2026 (version 2.64.0):
 - COMBAT: An NPC fighting on your side (Linan) was on the map and got attacked, but was never in the turn order or in the allies list.
 - COMBAT: A character's sheet listed "unconscious" twice, and still said unconscious after he died.
 - COMBAT: A level 1 character alone against three kobolds is very deadly. For solo play the DM should tone fights down, or let allies actually help.
-- SAVING: After the game was already saved, the next wait handed the DM the same "save & exit" request again, marked as never answered. Once a request is handled it must not come back.
 
 ## Status
 - **v1 (done):** `/dm:dnd menu` starts the display. The Main Menu lists your campaigns, and clicking Load hands the request to Claude, who loads it and switches the browser to the play screen. "Manage characters" and "Settings" are placeholders.
