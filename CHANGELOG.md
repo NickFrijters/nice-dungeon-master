@@ -10,6 +10,14 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.68.0] — 2026-12-05 — combat state after the playtest
+
+### Fixed
+- **A loaded fight goes on where it stopped:** loading a game saved mid-fight no longer jumps back to round 1 with the first creature to act and an empty fight log (playtest: Kobold 3 had already attacked, the screen said round 1, Kobold 1). The display's own copy of the fight (round, whose turn, HP, board, fight log) now wins over a board the DM rebuilds from the campaign notes, both when the campaign was still open and after loading another one first. A different fight, or a cleared board, is still taken as pushed; an ally the rebuild adds joins the remembered fight. The DM no longer rebuilds the board on load when the display has it, and a save writes the round, whose turn it is and everyone's HP into `## Active Combat`.
+- **The fight log keeps every blow:** `turn.py --next-turn` now moves the turn on only after all HP changes of the same call (`--hp-delta`, `--enemy-hp`, the narration's `--stat-hp`), so a hit is credited to the creature that made it, not the next one. A fight that had lost its log no longer drops the first blow after that.
+- **Allies take part:** a friendly NPC on the battle map (Linan) is now always in the Allies list and in the turn order (added at the end of the round when the DM left it out). `--enemy-hp "Linan Swift:8:11"` gives an ally HP (it used to change only enemies), `--hp-delta` works on allies, and a hit on an ally with unknown HP tells the DM so instead of vanishing.
+- **Dead is dead:** a character's conditions are listed once whatever their capitals ("unconscious" and "Unconscious" were shown twice), and a dead character is no longer listed as unconscious, dying, stable or prone. A third failed death save (`tracker.py saves ... failure`) marks the character dead on the sheet card, and the tracker waits long enough for the display on Windows.
+
 ## [2.67.0] — 2026-12-05 — startup always runs the newest version
 
 ### Fixed
