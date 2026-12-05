@@ -296,7 +296,7 @@ def cmd_calc(args: argparse.Namespace) -> None:
 # Playtest, 5 December: a level 1 character alone against three kobolds. That
 # looks like a small fight, but three monsters against one character is far
 # past the 5e "deadly" line, because the monsters get three turns for every
-# one of hers. `plan` checks a fight against the party that is actually there
+# one of theirs. `plan` checks a fight against the party that is actually there
 # (player characters plus the NPC allies who fight with them) and the table's
 # difficulty dial, BEFORE the fight starts, and says how many of that monster
 # fit. It changes no files.
