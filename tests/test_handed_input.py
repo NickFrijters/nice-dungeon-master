@@ -49,6 +49,37 @@ class HandedInputTest(unittest.TestCase):
         self.assertNotIn("load my-campaign", out)
         self.assertIn("[Dagna]: I attack", out)
 
+    def _campaign(self):
+        camp = self.root / "campaigns" / "camp"
+        camp.mkdir()
+        (camp / "state.md").write_text("# State\n", encoding="utf-8")
+        (self.rt / ".campaign").write_text("camp", encoding="utf-8")
+        return camp
+
+    def test_save_exit_already_saved_does_not_come_back(self):
+        # playtest 5 Dec: the DM had saved, yet the next wait handed it the same "save & exit" again
+        camp = self._campaign()
+        out = run_wait(self.rt, line="[Menu]: save-exit\n")
+        self.assertIn("[Menu]: save-exit", out)
+        handed = json.loads((self.rt / ".input_handed").read_text(encoding="utf-8"))
+        later = handed["ts"] + 5
+        (camp / "session-log.md").write_text("saved\n", encoding="utf-8")       # the DM's save
+        os.utime(camp / "session-log.md", (later, later))
+        out = run_wait(self.rt, line="[Menu]: load camp\n")
+        self.assertNotIn("save-exit", out)
+        self.assertNotIn("handed to you before", out)
+        self.assertIn("[Menu]: load camp", out)
+
+    def test_save_exit_not_saved_still_comes_back_once(self):
+        # the safety net stays: a save & exit the DM never saw (wait in the background) is handed over again
+        camp = self._campaign()
+        old = 1_000_000
+        os.utime(camp / "state.md", (old, old))
+        run_wait(self.rt, line="[Menu]: save-exit\n")
+        out = run_wait(self.rt)
+        self.assertIn("[Menu]: save-exit", out)
+        self.assertIn("handed to you before", out)
+
     def test_old_handed_input_is_not_given_back(self):
         (self.rt / ".input_handed").write_text(json.dumps({"content": "[Menu]: load old\n", "ts": 1}), encoding="utf-8")
         out = run_wait(self.rt, line="[Dagna]: hello\n")

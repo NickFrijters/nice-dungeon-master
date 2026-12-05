@@ -19,6 +19,11 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
   - The Main Menu warns **"This is an older version (2.64.0); version 2.66.0 is available"** when a newer version has been published, with what to do, and the version chip turns red. Checked in the background at most every 30 minutes; offline means no warning. `DND_UPDATE_CHECK=off` turns it off.
   - New `scripts/sync.sh` for a computer that plays from a clone: pulls the latest code **and** updates the installed plugin (`claude plugin marketplace update` + `claude plugin update dm@nice-dungeon-master`), then says whether the installed version matches.
 
+## [2.65.1] — 2026-12-05 — Save & exit is asked only once
+
+### Fixed
+- **Save & exit no longer comes back:** after the DM had already saved, its next wait handed it the same "save & exit" request again, marked as never answered, so it saved a second time (playtest 5 December). Save & exit and Quit are answered by saving, not by anything on screen, so the wait now checks whether the campaign was saved since (its `state.md`, session log or summary changed) and then treats the request as handled. A request the DM really never saw (a wait that ran in the background) is still handed over once more.
+
 ## [2.65.0] — 2026-12-05 — Four options whenever the party decides
 
 ### Added
