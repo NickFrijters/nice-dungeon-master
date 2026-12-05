@@ -10,6 +10,13 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.66.0] — 2026-12-05 — Fights a solo character can survive
+
+### Added
+- **The DM sizes fights to the party that is really there:** before a planned fight, `xp.py plan` checks it against the player characters, the NPC allies fighting with them and the campaign's difficulty dial, and says OK or TOO HARD with how many of that monster fit (and how many with one more ally). One or two characters count every extra monster turn more heavily (the 5e rule for small parties), and a lone character at levels 1 to 4 gets a fight one step easier than the dial. A lone level 1 character against three kobolds now reads "TOO HARD: up to 1 kobold, 2 with an ally" before the fight starts. The DM trims the fight in the story (fewer foes, the rest hang back, flee or arrive later), never by fudging dice.
+- **Monsters play to the dial:** on easy and standard, enemies facing a lone character spread their attacks, run or give up when half of them fall, and at 0 HP turn away, take a captive or loot instead of finishing them off. Only on deadly do they fight to the end.
+- **Allies fight for real:** a friendly NPC present at a fight is a combatant: in the turn order and the Allies list, taking a real turn with their own stat block and dice (attack, Help for advantage, shield or drag a fallen character out of reach), and they can be hit and drop. Before a dangerous stretch in solo play the DM offers a fitting NPC companion; the player decides.
+
 ## [2.65.1] — 2026-12-05 — Save & exit is asked only once
 
 ### Fixed
