@@ -74,7 +74,6 @@ Found in the playtest of 5 December 2026 (version 2.64.0):
 - COMBAT: The turn order saved from the last session was wrong (Kobold 3 had already attacked, the screen still showed round 1, Kobold 1, and the DM had to "correct" it). The battle log also stayed empty although attacks happened.
 - COMBAT: An NPC fighting on your side (Linan) was on the map and got attacked, but was never in the turn order or in the allies list.
 - COMBAT: A character's sheet listed "unconscious" twice, and still said unconscious after he died.
-- COMBAT: A level 1 character alone against three kobolds is very deadly. For solo play the DM should tone fights down, or let allies actually help.
 
 ## Status
 - **v1 (done):** `/dm:dnd menu` starts the display. The Main Menu lists your campaigns, and clicking Load hands the request to Claude, who loads it and switches the browser to the play screen. "Manage characters" and "Settings" are placeholders.
