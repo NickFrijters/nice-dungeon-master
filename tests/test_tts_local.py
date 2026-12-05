@@ -188,7 +188,7 @@ class PageTest(unittest.TestCase):
         cls.html = (DISPLAY / "templates" / "index.html").read_text(encoding="utf-8")
 
     def test_page_plays_local_audio_only(self):
-        self.assertIn("fetch('/tts'", self.html)
+        self.assertIn("fetch('/tts-stream'", self.html)
         self.assertNotIn("speechSynthesis", self.html)
         self.assertNotIn("SpeechSynthesisUtterance", self.html)
 

@@ -15,7 +15,12 @@ micro-save, the turn pointer, and optionally the autorun wait for the next playe
         [--combat '{...}'] [--turn-order '{...}']   (the battle board, pushed first, in the same call)
         [--enemy-hp "Kobold 1:3:5"] [--move "Sylvar Bladfluisteraar:C7"] [--remove-token "Kobold 2"]   (change the board, no resend)
         [--resist half|double]                      (with --damage: swarms and resistances)
+        [--more]            (instant answer, details after: this is the first line, the rest follows in the next call;
+                             screens show "the DM continues..." under it. Never together with --wait or --pause)
         [--wait]            (then wait for the next players' input and print it, like autorun_wait.py)
+
+A long answer (more than LEAD_WORDS words outside combat) sent in one call prints a TIP: the table waited for all
+of it. Send a first line with --more, then the rest.
 
 --narrate - reads the narration from stdin. Every step that fails is reported on stderr; the others still run.
 """
@@ -45,6 +50,28 @@ def _run_send(argv, text):
             print(f"turn.py: send {argv[:1]} failed ({e.code})", file=sys.stderr)
     finally:
         sys.argv, sys.stdin = old_argv, old_stdin
+
+
+#: More words than this in one answer, without a first line sent ahead (--more), is a slow answer.
+LEAD_WORDS = 60
+_MORE_MARK = "dm_more_pending"
+
+
+def _more_mark(set_it=None):
+    """Was the previous call a first line (--more)? Kept in the runtime folder between the two calls."""
+    try:
+        from runtime_paths import rt
+        path = rt(_MORE_MARK)
+        if set_it is None:
+            return os.path.exists(path)
+        if set_it:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("1")
+        elif os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
+    return False
 
 
 def _split(spec):
@@ -192,6 +219,17 @@ def _post_json(path, body):
     return json.loads(r.read().decode() or "{}")
 
 
+def _post_json_quiet(path, body):
+    """POST that expects no answer body (204)."""
+    import json
+    import urllib.request
+    token = send._read_token()
+    urllib.request.urlopen(urllib.request.Request(
+        send.BASE_URL + path, data=json.dumps(body).encode(), method="POST",
+        headers={"Content-Type": "application/json", **({"X-DND-Token": token} if token else {})}),
+        timeout=10, context=send._SSL_CTX).read()
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-c", "--campaign")
@@ -205,6 +243,7 @@ def main(argv=None) -> int:
     ap.add_argument("--turn-current")
     ap.add_argument("--turn-round", type=int)
     ap.add_argument("--wait", action="store_true")
+    ap.add_argument("--more", action="store_true", help="this narration is the first line; the rest follows in the next call")
     ap.add_argument("--combat", help="battle board JSON (same as push_stats.py --combat), pushed with this turn")
     ap.add_argument("--turn-order", help="turn order JSON (same as push_stats.py --turn-order), pushed with this turn")
     ap.add_argument("--enemy-hp", action="append", default=[], metavar="NAME:CUR[:MAX]", help="an enemy's HP on the board now")
@@ -230,6 +269,11 @@ def main(argv=None) -> int:
     a, stat_flags = ap.parse_known_args(argv)
 
     resolved = None
+    if a.more and (a.wait or a.pause):
+        print("turn.py: --more is a first line with more to come: it cannot wait or pause; sending without --more",
+              file=sys.stderr)
+        a.more = False
+    after_lead = _more_mark()           # the previous call sent the first line: this one is the rest
     if a.roll:
         try:
             resolved = _resolve(a)
@@ -295,11 +339,14 @@ def main(argv=None) -> int:
         _run_send(["--dice"], line)
     if resolved and resolved[0]:
         _run_send(["--dice"], resolved[0])
+    sent_text = ""
     if resolved and resolved[1].strip():
+        sent_text = resolved[1]
         _run_send(stat_flags + resolved[2], resolved[1])
     elif a.narrate is not None:
         text = sys.stdin.read() if a.narrate == "-" else a.narrate
         if text.strip():
+            sent_text = text
             _run_send(stat_flags, text)
     elif stat_flags:
         print(f"turn.py: stat flags without --narrate are ignored: {stat_flags}", file=sys.stderr)
@@ -352,6 +399,18 @@ def main(argv=None) -> int:
                 timeout=10, context=send._SSL_CTX)
         except Exception as e:
             print(f"turn.py: could not show the Continue button: {e}", file=sys.stderr)
+    if a.more:
+        try:
+            _post_json_quiet("/dm-more", {})
+        except Exception as e:
+            print(f"turn.py: could not show 'the DM continues': {e}", file=sys.stderr)
+        _more_mark(True)
+    elif sent_text:
+        _more_mark(False)
+        words = len(sent_text.split())
+        if words > LEAD_WORDS and not after_lead and not (a.combat or a.start_combat):
+            print(f"TIP: {words} words in one answer: the table waited for all of them. Next time send one short "
+                  f"first line with --more (no --wait), then the rest in the next call.", flush=True)
     if resolved:
         print(resolved[3], flush=True)            # the outcome, for the DM's own bookkeeping
     if a.wait:
