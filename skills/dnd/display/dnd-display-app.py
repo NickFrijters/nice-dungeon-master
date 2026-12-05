@@ -3069,6 +3069,10 @@ def settings_experience():
 def serve_icon(filename):
     """Serve icons, favicon, and brand assets from display/icons/."""
     _icons_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
+    if filename.lower().endswith(".svg"):
+        # Said explicitly: Windows' registry can map .svg to the wrong type,
+        # and a browser will not draw an <img> served as text/xml or octet-stream.
+        return send_from_directory(_icons_dir, filename, mimetype="image/svg+xml")
     return send_from_directory(_icons_dir, filename)
 
 
