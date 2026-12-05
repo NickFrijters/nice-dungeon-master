@@ -91,11 +91,39 @@ def _post(path, payload):
 
 _post("/stats", {"autorun_waiting": True, "autorun_cycle": {"interval": interval, "ts": time.time()}})
 
+def _saved_since(ts):
+    """True when the active campaign was saved after `ts`: its state.md, session log or summaries changed since.
+
+    Save & exit (and Quit) are answered by saving, not by anything on screen, so the display never learns that the
+    DM handled them. Without this check the next wait handed the same "save & exit" over again as never answered."""
+    try:
+        camp = open(os.path.join(RT, ".campaign"), encoding="utf-8").read().strip()
+        folder = find_campaign(camp)
+    except Exception:
+        return False
+    for name in ("state.md", "session-log.md", "summaries"):
+        try:
+            if os.path.getmtime(os.path.join(str(folder), name)) > ts:
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def _answered_by_saving(handed):
+    """A handed-over Save & exit or Quit counts as answered once the campaign has been saved since it was handed."""
+    lines = [l.strip() for l in handed.get("content", "").splitlines() if l.strip()]
+    if not any(l in ("[Menu]: save-exit", "[Menu]: quit") for l in lines):
+        return False
+    return _saved_since(float(handed.get("ts", 0)))
+
+
 content = ""
 _redelivered = False
 try:
     _h = json.load(open(HANDED_FILE, encoding="utf-8"))
-    if _h.get("content", "").strip() and not _h.get("again") and time.time() - float(_h.get("ts", 0)) < 900:
+    if _h.get("content", "").strip() and not _h.get("again") and time.time() - float(_h.get("ts", 0)) < 900 \
+            and not _answered_by_saving(_h):
         content = _h["content"]
         _redelivered = True
         _h["again"] = True                  # give it back only once, so a request can never loop
