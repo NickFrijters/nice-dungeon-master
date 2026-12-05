@@ -71,6 +71,10 @@ Awards XP for combat and qualifying non-combat encounters. Reads character files
 python3 ${CLAUDE_SKILL_DIR}/scripts/xp.py calc --level 3 --players 2 --difficulty hard --type combat
 python3 ${CLAUDE_SKILL_DIR}/scripts/xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3,hobgoblin:1:1"
 
+# Before a fight — does it suit the party that is really there? (no files changed)
+python3 ${CLAUDE_SKILL_DIR}/scripts/xp.py plan --level 1 --players 1 --allies "Linan Swift:1/4" \
+  --monsters "kobold:1/8:3" --dial standard   # add --json for machine-readable output
+
 # Award after a combat encounter — difficulty-rated (use when full monster list is unavailable):
 python3 ${CLAUDE_SKILL_DIR}/scripts/xp.py award \
   --campaign <name> --characters "Max of Thraxx,Ethros the 19th" --difficulty hard --type combat
@@ -91,6 +95,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/xp.py award \
 **Monster CR formats:** `1/4`, `0.25`, `1/2`, `0.5`, `1/8`, `0.125`, or integer (`1`, `5`, `10`)
 **Monster count:** omit for 1 (e.g. `"dragon:10"`); explicit for groups (e.g. `"goblin:1/4:3"`)
 **Monster multiplier** (applied automatically): ×1 (1), ×1.5 (2), ×2 (3–6), ×2.5 (7–10), ×3 (11–14), ×4 (15+)
+
+`plan` sums the thresholds of everyone on the party's side (an ally counts as a member at its CR, capped at the party level; CR 0 and 1/8 allies count half), uses the next-higher monster multiplier for parties under 3 (next-lower for 6+), and aims for the `difficulty` dial: easy → Easy, standard → Medium, hard → Hard, deadly → up to 1.5× the Deadly line, one tier lower for a lone character at levels 1–4. It prints the verdict (OK / TOO HARD / TOO EASY), how many of the most numerous monster fit, and how many would fit with one more CR 1/4 ally.
 
 `award` updates the character file XP field, flags LEVEL UP PENDING if a threshold is crossed, and pushes XP to the display via `push_stats.py`. The `--note` label prints to terminal only — not stored.
 

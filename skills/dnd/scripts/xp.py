@@ -18,6 +18,9 @@ Usage:
     python3 xp.py award --campaign my-campaign --characters "Aldric,Mira" \\
         --monsters "goblin:1/4:3,hobgoblin:1:1" --note "Ambush in the alley"
 
+    # Before a fight: does it suit the party that is really there?
+    python3 xp.py plan --level 1 --players 1 --monsters "kobold:1/8:3" --allies "Linan:1/4"
+
     # Award for a qualifying non-combat encounter:
     python3 xp.py award --campaign my-campaign --characters "Aldric,Mira" \\
         --difficulty medium --type noncombat --note "guild informant interrogation"
@@ -288,6 +291,184 @@ def cmd_calc(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+# ─── Plan a fight before it starts ───────────────────────────────────────────
+#
+# Playtest, 5 December: a level 1 character alone against three kobolds. That
+# looks like a small fight, but three monsters against one character is far
+# past the 5e "deadly" line, because the monsters get three turns for every
+# one of hers. `plan` checks a fight against the party that is actually there
+# (player characters plus the NPC allies who fight with them) and the table's
+# difficulty dial, BEFORE the fight starts, and says how many of that monster
+# fit. It changes no files.
+
+# The DMG multiplier ladder, with one step below and above the normal table so
+# very small parties (one step up) and big ones (one step down) can move along it.
+_MULT_LADDER = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
+
+# What the table's `difficulty` dial (state.md → ## Session Flags) aims for.
+DIAL_AIM: dict[str, str] = {
+    "easy": "easy", "standard": "medium", "hard": "hard", "deadly": "deadly",
+}
+_TIERS = ["trivial", "easy", "medium", "hard", "deadly"]
+
+
+def _parse_allies(allies_str: str | None) -> list[tuple[str, str]]:
+    """Parse "Linan:1/4,Brakka:1" → [(name, cr_key), ...]. CR may be left out (= 1/4)."""
+    result = []
+    for entry in (allies_str or "").split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        name, _, cr_raw = entry.partition(":")
+        cr_key = _normalise_cr(cr_raw or "1/4")
+        if cr_key not in CR_XP:
+            print(f"  Warning: unknown CR '{cr_raw}' for ally '{name}', counting it as 1/4",
+                  file=sys.stderr)
+            cr_key = "1/4"
+        result.append((name.strip(), cr_key))
+    return result
+
+
+def _ally_weight(cr_key: str) -> float:
+    """How much of a party member an NPC ally is. A guard or scout (CR 1/4 and up)
+    really fights; a commoner or a frightened villager (CR 0, 1/8) is half a help."""
+    return 0.5 if CR_XP[cr_key] < CR_XP["1/4"] else 1.0
+
+
+def _ally_level(cr_key: str, party_level: int) -> int:
+    """The character level an ally fights like: its CR, at most the party's level."""
+    cr = {"0": 0, "1/8": 0, "1/4": 0, "1/2": 0}.get(cr_key)
+    lvl = 1 if cr is not None else int(cr_key)
+    return max(1, min(lvl, party_level, 20))
+
+
+def _party_thresholds(level: int, players: int, allies: list[tuple[str, str]]) -> tuple[list[float], float]:
+    """Summed (easy, medium, hard, deadly) thresholds of everyone on the party's
+    side, and how many members that is (allies weighted)."""
+    t = [players * x for x in XP_THRESHOLDS.get(level, XP_THRESHOLDS[20])]
+    members = float(players)
+    for _, cr in allies:
+        w = _ally_weight(cr)
+        at = XP_THRESHOLDS[_ally_level(cr, level)]
+        t = [a + w * b for a, b in zip(t, at)]
+        members += w
+    return t, members
+
+
+def _party_multiplier(monster_count: int, members: float) -> float:
+    base = _monster_multiplier(monster_count)
+    idx = _MULT_LADDER.index(base)
+    if members < 3:
+        idx += 1          # one or two characters: every extra monster turn hurts more
+    elif members >= 6:
+        idx -= 1
+    return _MULT_LADDER[max(0, min(idx, len(_MULT_LADDER) - 1))]
+
+
+def _rate(adj: float, t: list[float]) -> str:
+    for i in range(3, -1, -1):
+        if adj >= t[i]:
+            return _TIERS[i + 1]
+    return "trivial"
+
+
+def _aim(dial: str, level: int, members: float) -> str:
+    """The tier to aim for. A lone character at levels 1 to 4 aims one step lower:
+    one bad round (two hits, a crit) drops her, and nobody can pick her up."""
+    aim = DIAL_AIM.get(dial, "medium")
+    if members < 2 and level <= 4 and aim != "easy":
+        aim = _TIERS[_TIERS.index(aim) - 1]
+    return aim
+
+
+def _upper_bound(aim: str, t: list[float]) -> float:
+    """Highest adjusted XP that still counts as the aim (just under the next tier)."""
+    i = _TIERS.index(aim)  # 1..4
+    if i >= 4:
+        return t[3] * 1.5  # deadly: allowed, but not far past the line
+    return t[i] - 1        # t[i] is the threshold of the NEXT tier up
+
+
+def _adjusted(monsters: list[tuple[str, str, int]], members: float) -> float:
+    raw = sum(CR_XP[cr] * cnt for _, cr, cnt in monsters)
+    count = sum(cnt for _, _, cnt in monsters)
+    return raw * _party_multiplier(count, members) if count else 0.0
+
+
+def _max_fit(monsters: list[tuple[str, str, int]], members: float, bound: float) -> tuple[str, int]:
+    """How many of the most numerous monster fit under `bound`, the rest kept."""
+    k = max(range(len(monsters)), key=lambda i: monsters[i][2])
+    name, cr, _ = monsters[k]
+    best = 0
+    for n in range(1, 41):
+        trial = list(monsters)
+        trial[k] = (name, cr, n)
+        if _adjusted(trial, members) <= bound:
+            best = n
+        else:
+            break
+    return name, best
+
+
+def plan_fight(level: int, players: int, monsters: list[tuple[str, str, int]],
+               allies: list[tuple[str, str]] | None = None, dial: str = "standard") -> dict:
+    """Rate a planned fight for the party that is really there. Pure: no files."""
+    allies = allies or []
+    t, members = _party_thresholds(level, players, allies)
+    count = sum(c for _, _, c in monsters)
+    mult = _party_multiplier(count, members)
+    adj = _adjusted(monsters, members)
+    rating = _rate(adj, t)
+    aim = _aim(dial, level, members)
+    bound = _upper_bound(aim, t)
+    if adj > bound:
+        verdict = "too hard"
+    elif rating == "trivial":
+        verdict = "too easy"
+    else:
+        verdict = "ok"
+    fit_name, fit_n = _max_fit(monsters, members, bound)
+    # What fits if one capable ally (CR 1/4) fought beside them as well.
+    t2, members2 = _party_thresholds(level, players, allies + [("ally", "1/4")])
+    _, fit_with_ally = _max_fit(monsters, members2, _upper_bound(_aim(dial, level, members2), t2))
+    return {
+        "thresholds": [int(x) for x in t], "members": members, "multiplier": mult,
+        "adjusted": int(adj), "rating": rating, "aim": aim, "max_adjusted": int(bound),
+        "verdict": verdict, "fit_monster": fit_name, "fit_count": fit_n,
+        "fit_count_with_ally": fit_with_ally, "solo": members < 2,
+    }
+
+
+def cmd_plan(args: argparse.Namespace) -> None:
+    monsters = _parse_monsters(args.monsters)
+    if not monsters:
+        print("No valid monsters parsed.", file=sys.stderr)
+        sys.exit(1)
+    allies = _parse_allies(args.allies)
+    r = plan_fight(args.level, args.players, monsters, allies, args.dial)
+    if args.json:
+        print(json.dumps(r))
+        return
+    side = f"{args.players} PC{'s' if args.players != 1 else ''} (level {args.level})"
+    if allies:
+        side += " + allies " + ", ".join(f"{n} (CR {c})" for n, c in allies)
+    foes = ", ".join(f"{c}× {n} (CR {cr})" for n, cr, c in monsters)
+    print(f"\n  Party:      {side}{'  — SOLO' if r['solo'] else ''}")
+    print(f"  Aim:        {r['aim'].upper()} ({args.dial} dial{', one step lower for a lone low-level character' if r['solo'] and args.level <= 4 and args.dial != 'easy' else ''}), at most {r['max_adjusted']} adjusted XP")
+    print(f"  This fight: {foes} → {r['adjusted']} adjusted XP (×{r['multiplier']}) = {r['rating'].upper()}")
+    if r["verdict"] == "too hard":
+        fit = (f"up to {r['fit_count']}× {r['fit_monster']}" if r["fit_count"]
+               else f"not even one {r['fit_monster']} with the rest: pick weaker foes")
+        print(f"  VERDICT:    TOO HARD. Fits the aim: {fit}.")
+        if r["fit_count_with_ally"] > r["fit_count"]:
+            print(f"              With one more fighting ally: up to {r['fit_count_with_ally']}× {r['fit_monster']}.")
+        print("              Or: the rest hang back, flee when the first falls, or arrive two rounds later.")
+    elif r["verdict"] == "too easy":
+        print(f"  VERDICT:    TOO EASY (fine for a skirmish). Up to {r['fit_count']}× {r['fit_monster']} fits the aim.")
+    else:
+        print("  VERDICT:    OK.")
+
+
 # ─── Award ledger ─────────────────────────────────────────────────────────────
 #
 # An award used to leave no trace except a number on a sheet. So when one did
@@ -509,6 +690,20 @@ def main() -> None:
     award_p.add_argument("--note",       metavar="TEXT",
                          help="Brief label for this award (printed only, not stored)")
 
+    plan_p = sub.add_parser(
+        "plan", help="Check a fight against the party that is really there, before it starts")
+    plan_p.add_argument("--level",    type=int, default=1, metavar="N",
+                        help="Average level of the player characters (default: 1)")
+    plan_p.add_argument("--players",  type=int, default=1, metavar="N",
+                        help="Number of player characters in the fight (default: 1)")
+    plan_p.add_argument("--allies",   metavar="LIST",
+                        help="NPC allies who fight along: name:cr,... e.g. 'Linan:1/4'")
+    plan_p.add_argument("--monsters", required=True, metavar="LIST",
+                        help="name:cr:count,... e.g. 'kobold:1/8:3'")
+    plan_p.add_argument("--dial",     choices=list(DIAL_AIM), default="standard",
+                        help="The campaign's difficulty dial (state.md → Session Flags)")
+    plan_p.add_argument("--json",     action="store_true", help="Print the result as JSON")
+
     check_p = sub.add_parser(
         "check", help="Reconcile the award ledger against the character sheets")
     check_p.add_argument("--campaign", required=True, metavar="NAME")
@@ -518,6 +713,7 @@ def main() -> None:
     if   args.command == "calc":  cmd_calc(args)
     elif args.command == "award": cmd_award(args)
     elif args.command == "check": cmd_check(args)
+    elif args.command == "plan":  cmd_plan(args)
     else:
         parser.print_help()
         sys.exit(0)
