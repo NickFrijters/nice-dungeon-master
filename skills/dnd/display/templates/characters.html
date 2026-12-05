@@ -47,6 +47,7 @@
   <a class="back" href="/menu">&#8592; Main Menu</a>
   <h1>Manage characters</h1>
   <p class="sub">Every party, and the roster of all characters you have played. Deleted characters can be restored.</p>
+  <p><button onclick="location.href='/characters/new'">Create a character</button></p>
   <div id="status" role="status"></div>
   <div id="parties"><p class="empty">Looking for characters…</p></div>
   <h2>All characters <small>the roster: the latest copy of every character</small></h2>
@@ -191,6 +192,9 @@ function render(d) {
     const h = el('h2', '', 'Party of ' + pretty(camp.campaign));
     if (camp.active) h.append(el('span', 'badge', 'open'));
     parties.append(h);
+    const mk = el('button', 'quiet', '+ New character'); mk.style.marginLeft = '12px'; mk.style.fontSize = '.8rem';
+    mk.style.padding = '3px 10px'; mk.onclick = () => location.href = '/characters/new?campaign=' + encodeURIComponent(camp.campaign);
+    h.appendChild(mk);
     if (!camp.characters.length) parties.append(el('p', 'empty', 'No characters in this party yet.'));
     camp.characters.forEach(c => parties.append(charCard(c, false)));
   }
