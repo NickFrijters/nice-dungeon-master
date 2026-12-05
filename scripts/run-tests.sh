@@ -24,5 +24,6 @@ trap 'rm -rf "$SANDBOX"' EXIT
 mkdir -p "$SANDBOX/campaigns" "$SANDBOX/.runtime" "$SANDBOX/tts"
 export DND_CAMPAIGN_ROOT="$SANDBOX" DND_RUNTIME_DIR="$SANDBOX/.runtime" DND_TTS_CACHE_DIR="$SANDBOX/tts"
 export PYTHONUTF8=1
+export DND_UPDATE_CHECK=off           # no "newer version" lookups over the network during tests
 
 cd "$REPO" && "$PY" -m unittest discover -s tests "$@"

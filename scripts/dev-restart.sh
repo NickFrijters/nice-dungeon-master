@@ -23,13 +23,8 @@ for cand in python3 python py; do
 done
 [ -z "$PY" ] && { echo "Python 3 not found"; exit 1; }
 
-# Stop every display copy. On Windows pkill does not reach python.exe, so ask PowerShell.
-if command -v powershell.exe >/dev/null 2>&1; then
-  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { \$_.CommandLine -like '*dnd-display-app*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1
-else
-  pkill -f "dnd-display-app" 2>/dev/null
-fi
-sleep 1
+# Stop every display copy (old versions included) and wait until the port is free.
+bash "$DISPLAY_DIR/stop-displays.sh" || exit 1
 
 cd "$DISPLAY_DIR" || exit 1
 nohup "$PY" dnd-display-app.py --lan --menu > "$DISPLAY_DIR/app.log" 2>&1 &
