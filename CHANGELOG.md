@@ -10,6 +10,18 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.68.0] — 2026-12-05 — Our own icons
+
+### Changed
+- **Every icon is drawn for this project:** the 33 painted PNG icons inherited from upstream (class marks, dice-roll icons, block badges, sheet section headers, sidebar HP/XP marks, turn-order marks) are replaced by one hand-drawn SVG set in the app's own style: a dark ink body with a gold outline, so each reads as gold line art on the dark theme and as a clear silhouette on the light parchment theme, and stays sharp at any size. Only red is used as an accent (potion, heart, glowing eyes).
+- The glow around icons is warm gold instead of the old purple and green, to match.
+- The sidebar's HP mark is now a heart instead of a skull.
+
+### Technical
+- `scripts/make_icons.py` draws the set (pure standard library) and writes `skills/dnd/display/icons/*.svg`; the d20 logo, app icons and favicon still come from `scripts/make_brand_icons.py`.
+- `/icons/*.svg` is served as `image/svg+xml` explicitly, because a Windows registry can map `.svg` to a type a browser will not draw.
+- `tests/test_own_icons.py`: only our icons and brand files ship, the SVGs match the generator, every icon the screens name exists, every class has an icon.
+
 ## [2.67.0] — 2026-12-05 — startup always runs the newest version
 
 ### Fixed

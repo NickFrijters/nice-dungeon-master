@@ -2020,7 +2020,7 @@
     opacity: 0.72;
     z-index: 8;
     pointer-events: none;
-    filter: drop-shadow(0 0 8px rgba(177,77,255,0.4));
+    filter: drop-shadow(0 0 8px rgba(220,180,90,0.4));
     transition: opacity 0.3s;
   }
   #corner-logo:hover { opacity: 1; pointer-events: all; }
@@ -2036,7 +2036,7 @@
     width: 48px; height: 48px;
     opacity: 0.65;
     flex-shrink: 0;
-    filter: drop-shadow(0 0 8px rgba(177,77,255,0.55));
+    filter: drop-shadow(0 0 8px rgba(220,180,90,0.55));
   }
 
   /* ── Sidebar row icons ── */
@@ -2045,7 +2045,7 @@
     opacity: 0.65;
     flex-shrink: 0;
     margin-top: 1px;
-    filter: drop-shadow(0 0 3px rgba(57,255,20,0.4));
+    filter: drop-shadow(0 0 3px rgba(220,180,90,0.4));
   }
 
   /* ── Turn tracker icons ── */
@@ -2060,7 +2060,7 @@
     display: inline-block;
     vertical-align: middle;
     margin-right: 4px;
-    filter: drop-shadow(0 0 4px rgba(177,77,255,0.45));
+    filter: drop-shadow(0 0 4px rgba(220,180,90,0.45));
   }
 
   /* ── Class icons ── */
@@ -2070,7 +2070,7 @@
     top: 0; right: 0;
     width: 30px; height: 30px;
     opacity: 0.3;
-    filter: drop-shadow(0 0 6px rgba(177,77,255,0.5));
+    filter: drop-shadow(0 0 6px rgba(220,180,90,0.5));
     pointer-events: none;
     transition: opacity 0.2s;
   }
@@ -2080,7 +2080,7 @@
     top: 44px; right: 34px;
     width: 100px; height: 100px;
     opacity: 0.5;
-    filter: drop-shadow(0 0 14px rgba(177,77,255,0.55));
+    filter: drop-shadow(0 0 14px rgba(220,180,90,0.55));
     pointer-events: none;
   }
 
@@ -2088,7 +2088,7 @@
   .sheet-section-icon {
     width: 38px; height: 38px;
     opacity: 0.85;
-    filter: drop-shadow(0 0 4px rgba(57,255,20,0.4));
+    filter: drop-shadow(0 0 4px rgba(220,180,90,0.4));
     vertical-align: middle;
     margin-right: 8px;
   }
@@ -5027,7 +5027,7 @@ function _classIconSrc(classStr) {
   if (!classStr) return null;
   const lower = classStr.toLowerCase();
   for (const [key, file] of Object.entries(_CLASS_ICONS)) {
-    if (lower.includes(key)) return '/icons/' + file + '.png';
+    if (lower.includes(key)) return '/icons/' + file + '.svg';
   }
   return null;
 }
@@ -5100,7 +5100,7 @@ function _addBlockBadge(el) {
   if (!icon) return;                                 // no guess beats a wrong one
 
   const img = document.createElement('img');
-  img.src = '/icons/' + icon + '.png';
+  img.src = '/icons/' + icon + '.svg';
   img.className = 'block-badge';
   img.alt = '';                                      // decorative; the prose says it
   el.appendChild(img);
@@ -5501,7 +5501,7 @@ function _renderDiceBlockNow(text, isReplay) {
   const iconName = _diceRollIcon(cleaned);
   if (iconName) {
     const ico = document.createElement('img');
-    ico.src = '/icons/' + iconName + '.png';
+    ico.src = '/icons/' + iconName + '.svg';
     ico.className = 'dice-block-icon';
     ico.alt = '';
     block.appendChild(ico);
@@ -5594,9 +5594,9 @@ function _renderInspirationBlockNow(name, reason) {
   block.className = 'inspiration-block';
   const title = document.createElement('div');
   title.className = 'inspiration-title';
-  title.innerHTML = `<img src="/icons/focus.png" style="width:22px;height:22px;vertical-align:middle;opacity:0.85;margin-right:10px;filter:drop-shadow(0 0 6px rgba(220,190,60,0.6))">` +
+  title.innerHTML = `<img src="/icons/focus.svg" style="width:22px;height:22px;vertical-align:middle;opacity:0.85;margin-right:10px;filter:drop-shadow(0 0 6px rgba(220,190,60,0.6))">` +
     `${name}` +
-    `<img src="/icons/focus.png" style="width:22px;height:22px;vertical-align:middle;opacity:0.85;margin-left:10px;filter:drop-shadow(0 0 6px rgba(220,190,60,0.6))">`;
+    `<img src="/icons/focus.svg" style="width:22px;height:22px;vertical-align:middle;opacity:0.85;margin-left:10px;filter:drop-shadow(0 0 6px rgba(220,190,60,0.6))">`;
   const sub = document.createElement('div');
   sub.className = 'inspiration-sub';
   sub.textContent = 'Inspiration';
@@ -6358,7 +6358,7 @@ function _buildPlayerCard(p, solo) {
   const hp = p.hp || {};
   const hpRow = document.createElement('div');
   hpRow.className = 'sb-hp-row';
-  hpRow.innerHTML = `<img src="/icons/enemy.png" class="sb-row-icon" alt=""><span class="sb-label">HP</span>
+  hpRow.innerHTML = `<img src="/icons/heal.svg" class="sb-row-icon" alt=""><span class="sb-label">HP</span>
     <span class="sb-hp-nums">${hp.current ?? '—'} / ${hp.max ?? '—'}</span>`;
   card.appendChild(hpRow);
 
@@ -6386,7 +6386,7 @@ function _buildPlayerCard(p, solo) {
   if (xp.current != null) {
     const xpRow = document.createElement('div');
     xpRow.className = 'sb-xp-row';
-    xpRow.innerHTML = `<img src="/icons/ability.png" class="sb-row-icon" alt=""><span class="sb-label">XP</span>
+    xpRow.innerHTML = `<img src="/icons/ability.svg" class="sb-row-icon" alt=""><span class="sb-label">XP</span>
       <span class="sb-xp-nums">${xp.current} / ${xp.next ?? '?'}</span>`;
     card.appendChild(xpRow);
     const xpTrack = document.createElement('div');
@@ -6675,7 +6675,7 @@ function openSheet(name) {
     content.appendChild(_smDivider());
     const title = document.createElement('div');
     title.className = 'sm-section-title';
-    title.innerHTML = '<img src="/icons/dagger.png" class="sheet-section-icon" alt="">Attacks';
+    title.innerHTML = '<img src="/icons/dagger.svg" class="sheet-section-icon" alt="">Attacks';
     content.appendChild(title);
     const table = document.createElement('table');
     table.className = 'sm-attacks-table';
@@ -6705,7 +6705,7 @@ function openSheet(name) {
     content.appendChild(_smDivider());
     const title = document.createElement('div');
     title.className = 'sm-section-title';
-    title.innerHTML = '<img src="/icons/crystal_ball.png" class="sheet-section-icon" alt="">Spellcasting';
+    title.innerHTML = '<img src="/icons/crystal_ball.svg" class="sheet-section-icon" alt="">Spellcasting';
     content.appendChild(title);
     // Derive live slot string from spell_slots object if available; fall back to static string
     let _slotsStr = sp.slots || '';
@@ -6766,7 +6766,7 @@ function openSheet(name) {
     content.appendChild(_smDivider());
     const title = document.createElement('div');
     title.className = 'sm-section-title';
-    title.innerHTML = '<img src="/icons/scroll.png" class="sheet-section-icon" alt="">Features & Passives';
+    title.innerHTML = '<img src="/icons/scroll.svg" class="sheet-section-icon" alt="">Features & Passives';
     content.appendChild(title);
     sheet.features.forEach(f => {
       const el = document.createElement('div');
@@ -6790,7 +6790,7 @@ function openSheet(name) {
     content.appendChild(_smDivider());
     const title = document.createElement('div');
     title.className = 'sm-section-title';
-    title.innerHTML = '<img src="/icons/pack.png" class="sheet-section-icon" alt="">Inventory';
+    title.innerHTML = '<img src="/icons/pack.svg" class="sheet-section-icon" alt="">Inventory';
     content.appendChild(title);
     const list = document.createElement('ul');
     list.className = 'sm-inventory-list';
@@ -7269,7 +7269,7 @@ function updateStats(stats) {
         const el = document.createElement('div');
         el.className = 'sb-turn-item sb-turn-has-icon' + (name === merged.current ? ' sb-turn-current' : '');
         const isPC = name in _playerData;
-        const iconSrc = isPC ? '/icons/helmet.png' : '/icons/enemy.png';
+        const iconSrc = isPC ? '/icons/helmet.svg' : '/icons/enemy.svg';
         el.innerHTML = `<img src="${iconSrc}" class="sb-turn-icon" alt="">${name}`;
         list.appendChild(el);
       });

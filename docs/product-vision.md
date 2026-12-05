@@ -62,7 +62,6 @@ A running adventure is either **Roleplay** or **Combat**. The screen switches au
 ## -- remove items from this list once they are built
 - INTERFACE: Screenshot all interfaces and look for graphical inconsistencies or things that don't look nice - fix them (interview me where you think that's necessary).
 - ADDITION: In-adventure time of day tracking, this should also actually influence the adventure
-- IMAGES: These should all be replaced with self-made icons (made by you, Claude) instead of the current png's
 - IMAGES: A portrait for every player character too (NPC portraits are built).
 
 Found in the playtest of 5 December 2026 (version 2.64.0):

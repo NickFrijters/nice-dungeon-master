@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- crystal_ball: drawn for nice-dungeon-master by scripts/make_icons.py -->
+<g fill="#2a1d12" stroke="#d9b45b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M17,58 H47 L42,46 H22 Z"/><circle cx="32" cy="28" r="19"/><path d="M21,23 Q23,16 30,13" fill="none" stroke="#f3dc9a" stroke-width="2.5"/><g fill="#f3dc9a" stroke="none"><polygon points="37.0,25.0 38.1,29.9 43.0,31.0 38.1,32.1 37.0,37.0 35.9,32.1 31.0,31.0 35.9,29.9"/><circle cx="27" cy="36" r="1.8"/><circle cx="42" cy="22" r="1.4"/></g></g>
+</svg>
