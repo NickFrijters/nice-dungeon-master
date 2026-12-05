@@ -724,6 +724,7 @@ Run `scripts/dice.py <notation>`. Display output verbatim. Examples: `d20`, `2d6
 
 ## `/dm:dnd combat start`
 1. Identify combatants; collect name, DEX mod, HP, AC, type (pc/npc) for each.
+   Include NPC allies on the party's side as combatants. If the fight was not checked yet, run `xp.py plan` first (see *Fights the party can survive* in SKILL.md) and trim it in the fiction when it says TOO HARD.
 2. Run `combat.py init '<JSON>'` — auto-roll initiative for every combatant including PCs. Display tracker and per-combatant roll breakdown.
 3. Send initiative to display:
    ```bash
