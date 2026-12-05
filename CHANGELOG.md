@@ -20,6 +20,13 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 - **Fight log:** the line under the battle map shows the last hits, heals and who fell, newest first (`Joris → Goblin Boss −12`, `Dagna fells Goblin 3`). The display keeps it from the HP the DM pushes and credits it to whoever's turn it was; saved with the campaign.
 - **Victory screen:** when the fight ends, every screen shows **Victory!** (or **Defeat** / **The fight is over** when the party fled or talked their way out) with the rounds, foes defeated, minutes at the table and a card per hero: damage dealt, foes felled, healing, damage taken, and a **Hero of the fight**. Closes with a button, a click outside, or after 30 seconds.
 
+## [2.62.0] — 2026-12-04 — The voice starts after the first sentence, instant answers on every turn
+
+### Added
+- **The voice starts after the first sentence:** with spoken narration on, the text waits for its voice so both start together, and the voice used to be made for the whole block first (a long description kept the table waiting for many seconds after the DM had answered). The display now voices a block in pieces: a short first one that is ready in a second or two, then the rest while it plays. The text keeps pace with the voice as more of it arrives. Stored clips still play at once.
+- **Instant answer, details after, on every turn:** when an answer will be longer than about 60 words, the DM first sends one short line that reacts to what the players did (`turn.py ... --more`) and writes the rest while the table reads it; every screen shows "the DM continues..." under that line until the rest arrives. Before, only the start of a fight worked this way. An answer of more than 60 words sent in one go prints a reminder (`TIP:`) for the DM.
+- **The DM thinks a little shorter per turn:** the skill asks Claude Code for medium effort (`effort: medium`) while it runs a session, so each answer starts sooner.
+
 ## [2.61.0] — 2026-12-04 — ambient sound
 
 ### Added
