@@ -3293,6 +3293,46 @@ def beat_pause():
     return jsonify(info), 200
 
 
+# ── Action choices: whenever the party must decide, the DM offers four options ──
+# The DM POSTs /choices {options: [four short actions]} right after the narration that hands the scene to the players.
+# Every screen shows them in the Party Input panel; each character row gets buttons 1 to 4 that fill in that row,
+# and typing in the row yourself stays option 5. GO still sends every row at once, as before.
+_choices: dict | None = None
+_choices_lock = threading.Lock()
+
+
+def _end_choices() -> None:
+    global _choices
+    with _choices_lock:
+        had, _choices = _choices, None
+    if had:
+        _broadcast({"choices": None})
+
+
+@app.route("/choices", methods=["POST"])
+def choices_offer():
+    if not _token_ok():
+        return "Forbidden", 403
+    data = request.get_json(force=True, silent=True) or {}
+    raw = data.get("options")
+    if not isinstance(raw, list):
+        return "Bad Request", 400
+    opts = []
+    for o in raw[:6]:
+        t = re.sub(r"[`\\$<>]", "", str(o or "")).strip()[:160]
+        if t:
+            opts.append(t)
+    global _choices
+    if not opts:
+        _end_choices()
+        return "", 204
+    with _choices_lock:
+        _choices = {"options": opts, "id": secrets.token_hex(4), "at": _time.time()}
+        info = dict(_choices)
+    _broadcast({"choices": info})
+    return jsonify(info), 200
+
+
 @app.route("/dm-more", methods=["POST"])
 def dm_more():
     """Instant answer, details after: the DM sent a first line and is writing the rest. Every screen shows
@@ -3339,6 +3379,7 @@ def chunk():
         _story_live = True                               # the DM is in the story: the menu may offer "Go to the story"
         _close_answered_rolls()
         _end_beat_pause()                                # the DM went on: no Continue is waited for any more
+        _end_choices()                                   # new narration: the old options no longer fit
 
     is_action      = bool(data.get("action"))
     is_player      = bool(data.get("player"))
@@ -4980,6 +5021,7 @@ def party_input():
             _staged[character] = {"text": text, "ready": True, "timestamp": now}
     _persist_staged()
     _end_beat_pause()
+    _end_choices()                                       # the party decided: the options are used up
     _commit_planned_moves()
     _check_auto_trigger(force=True)
     return "", 204
@@ -5181,6 +5223,10 @@ def stream():
         _bp = dict(_beat_pause) if _beat_pause else None
     if _bp:
         q.put_nowait({"beat_pause": _bp})             # a screen that opens mid-pause shows the Continue button too
+    with _choices_lock:
+        _ch = dict(_choices) if _choices else None
+    if _ch:
+        q.put_nowait({"choices": _ch})                # a screen that opens while the party decides shows the options too
     snap = _dice_pending_snapshot()
     if snap:
         q.put_nowait({"dice_pending": snap})

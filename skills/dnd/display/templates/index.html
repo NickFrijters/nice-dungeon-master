@@ -3059,6 +3059,29 @@
   .party-row.filled{ border-left-color:rgba(110,200,120,.85); background:rgba(60,150,80,.08); }
   .party-row.filled .pr-name::before{ content:'\25CF '; color:rgba(110,200,120,.95); }
   .party-row.filled input{ border-color:rgba(110,200,120,.45); }
+  /* the DM's four options when the party must decide: listed once, picked per character with 1-4 (typing = option 5) */
+  #party-choices{ display:none; flex-direction:column; gap:3px; padding:6px 8px 5px; margin:2px 0 3px; border-radius:4px;
+    background:rgba(180,140,60,.07); border:1px solid rgba(180,140,60,.22); }
+  #party-choices.show{ display:flex; }
+  #party-choices .pc-title{ font:700 8.5px 'Cinzel',serif; letter-spacing:1.5px; text-transform:uppercase; color:rgba(220,185,100,.9); }
+  #party-choices .pc-opt{ display:flex; gap:7px; align-items:baseline; text-align:left; background:none; border:none; padding:1px 0; cursor:pointer;
+    font:13px 'EB Garamond',Georgia,serif; color:rgba(230,215,180,.92); }
+  #party-choices .pc-opt:hover{ color:rgba(255,235,170,1); }
+  #party-choices .pc-num, .pr-pick{ flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px;
+    border-radius:9px; font:700 10px 'Cinzel',serif; color:#1a1208; background:rgba(220,185,100,.85); }
+  #party-choices .pc-opt.own .pc-num{ background:rgba(180,140,60,.3); color:rgba(230,215,180,.9); }
+  #party-choices .pc-opt.own{ cursor:default; font-style:italic; opacity:.8; }
+  .party-row .pr-picks{ grid-column:2; display:flex; gap:4px; align-items:center; padding-bottom:2px; }
+  .party-row:has(.pr-picks) .pr-name{ grid-row:span 2; }
+  .party-row:has(.pr-picks):has(.pr-auto) .pr-name{ grid-row:span 3; }
+  .pr-pick{ border:1px solid transparent; cursor:pointer; padding:0 5px; background:rgba(180,140,60,.25); color:rgba(230,215,180,.95); }
+  .pr-pick:hover{ background:rgba(220,185,100,.6); color:#1a1208; }
+  .pr-pick.on{ background:rgba(110,200,120,.9); color:#0d1a0d; border-color:rgba(170,235,170,.9); }
+  .pr-pick.own{ cursor:default; background:none; border-color:rgba(180,140,60,.3); font-weight:400; font-style:italic; }
+  .pr-pick.own.on{ background:rgba(110,200,120,.25); color:rgba(170,235,170,.95); border-color:rgba(110,200,120,.6); }
+  :root[data-theme="light"] #party-choices .pc-opt{ color:rgb(50,35,18); }
+  :root[data-theme="light"] #party-choices .pc-title{ color:rgba(110,75,20,.9); }
+  :root[data-theme="light"] .pr-pick{ color:rgb(50,35,18); }
   #party-footer{ display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:1px; }
   #party-hint{ margin-right:auto; font-size:10px; color:rgba(180,140,60,.5); }
   #party-go-btn{ background:rgba(60,150,80,.25); color:rgba(170,235,170,.95); border:1px solid rgba(110,200,120,.6); border-radius:4px;
@@ -3742,6 +3765,7 @@
   </div>
   <div id="input-body">
     <!-- Party Input: one row per character (Everybody first); GO sends every filled row to the DM -->
+    <div id="party-choices" role="group" aria-label="What the DM suggests"></div>
     <div id="party-rows" role="group" aria-label="What each character does"></div>
     <div id="party-footer">
       <span id="party-hint">Type what each character does, then press GO.</span>
@@ -9560,13 +9584,14 @@ function _buildPartyRows(players) {
                                               : 'What does ' + name.split(' ')[0] + ' do or say?';
     input.setAttribute('aria-label', name);
     input.value = keep[name] || '';
-    input.addEventListener('input', () => { _partyRefresh(); _partySync(); });
+    input.addEventListener('input', () => { _choicesMarkRow(row); _partyRefresh(); _partySync(); });
     input.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); _partyGo(); }
     });
     row.appendChild(label); row.appendChild(input);
     _partyRowsEl.appendChild(row);
   });
+  _choicesRenderRows();
   _partyRefresh();
   _applyRowGate();
   if (typeof _cbRenderChips === 'function') _cbRenderChips();
@@ -9585,7 +9610,9 @@ function _applyRowGate() {
   const none = !!allowed && open === 0;
   _partyRows().forEach(r => { r.querySelector('input').disabled = none; });
   _partyHint.textContent = none ? 'The DM is resolving this: no input needed right now.'
-    : (allowed ? 'Only the characters the DM is waiting on can type.' : 'Type what each character does, then press GO.');
+    : (allowed ? 'Only the characters the DM is waiting on can type.'
+       : (window._choices ? 'Pick 1 to ' + _choicesList().length + ' for each character, or type your own, then press GO.'
+                          : 'Type what each character does, then press GO.'));
   _partyRefresh();
 }
 
@@ -9604,7 +9631,7 @@ async function _partyGo() {
     }
     if (res.ok) {
       localStorage.removeItem('dnd_awaiting_approval');
-      _partyRows().forEach(r => { r.querySelector('input').value = ''; });
+      _partyRows().forEach(r => { r.querySelector('input').value = ''; _choicesMarkRow(r); });
       if (typeof _cbActsChanged === 'function') { _cbActs = {}; _cbActsChanged(); }   // the picked attacks and spells went with it (moves: the server moved the tokens)
       _partyRefresh();
       _partySync(true);                             // the other screens clear theirs too
@@ -9625,6 +9652,82 @@ async function _partyGo() {
 }
 _partyGoBtn.addEventListener('click', _partyGo);
 
+// ── The DM's options: whenever the party must decide, four suggestions (1-4); typing your own stays option 5 ──
+window._choices = null;
+const _choicesEl = document.getElementById('party-choices');
+function _choicesList() { return (window._choices && window._choices.options) || []; }
+function _choicesMarkRow(row) {
+  const v = row.querySelector('input').value.trim(), opts = _choicesList();
+  row.querySelectorAll('.pr-pick').forEach(b => {
+    const i = +b.dataset.i;
+    b.classList.toggle('on', i < opts.length ? v === opts[i] : (v !== '' && !opts.includes(v)));
+  });
+}
+function _choicesPick(row, i) {
+  const input = row.querySelector('input'), opt = _choicesList()[i];
+  if (opt == null || input.disabled) return;
+  input.value = input.value.trim() === opt ? '' : opt;    // a second tap takes the choice back
+  _choicesMarkRow(row); _partyRefresh(); _partySync();
+}
+function _choicesRenderRows() {
+  const opts = _choicesList();
+  _partyRows().forEach(row => {
+    let box = row.querySelector('.pr-picks');
+    if (!opts.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'pr-picks'; row.appendChild(box); }
+    box.textContent = '';
+    opts.forEach((o, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pr-pick'; b.dataset.i = i; b.textContent = String(i + 1); b.title = o;
+      b.setAttribute('aria-label', (row.dataset.char || '') + ': option ' + (i + 1) + ', ' + o);
+      b.addEventListener('click', () => _choicesPick(row, i));
+      box.appendChild(b);
+    });
+    const own = document.createElement('button');
+    own.type = 'button'; own.className = 'pr-pick own'; own.dataset.i = opts.length; own.textContent = (opts.length + 1) + ' your own';
+    own.title = 'Type your own action in the row';
+    own.addEventListener('click', () => row.querySelector('input').focus());
+    box.appendChild(own);
+    _choicesMarkRow(row);
+  });
+}
+function _showChoices(ch) {
+  const was = window._choices && window._choices.id;
+  window._choices = ch && Array.isArray(ch.options) && ch.options.length ? ch : null;
+  const opts = _choicesList();
+  _choicesEl.textContent = '';
+  _choicesEl.classList.toggle('show', !!opts.length);
+  if (opts.length) {
+    const t = document.createElement('div'); t.className = 'pc-title'; t.textContent = 'What do you do?';
+    _choicesEl.appendChild(t);
+    opts.forEach((o, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pc-opt';
+      const n = document.createElement('span'); n.className = 'pc-num'; n.textContent = String(i + 1);
+      const txt = document.createElement('span'); txt.textContent = o;
+      b.appendChild(n); b.appendChild(txt);
+      b.title = 'Pick this for every character that has nothing filled in yet';
+      b.addEventListener('click', () => {           // in the list: for every open row that is still empty (or Everybody)
+        const rows = _partyRows().filter(r => !r.hidden && !r.querySelector('input').disabled);
+        const empty = rows.filter(r => !r.querySelector('input').value.trim() && r.dataset.char !== 'Everybody');
+        (empty.length ? empty : rows.filter(r => r.dataset.char === 'Everybody')).forEach(r => { r.querySelector('input').value = o; _choicesMarkRow(r); });
+        _partyRefresh(); _partySync();
+      });
+      _choicesEl.appendChild(b);
+    });
+    const own = document.createElement('div'); own.className = 'pc-opt own';
+    const n = document.createElement('span'); n.className = 'pc-num'; n.textContent = String(opts.length + 1);
+    const txt = document.createElement('span'); txt.textContent = 'Something else: type it in your row';
+    own.appendChild(n); own.appendChild(txt);
+    _choicesEl.appendChild(own);
+    if (window._choices.id !== was && !document.body.classList.contains('combat')) {   // new options: open the panel so they are seen
+      _inputPanel.classList.remove('collapsed'); _inputArrow.textContent = '▼';
+    }
+  }
+  _choicesRenderRows();
+  _applyRowGate();
+}
+
 // Keep the rows in step between screens (the last one to type wins).
 let _partySyncTimer = null;
 function _partySync(now) {
@@ -9644,6 +9747,7 @@ window._relayHandlers.push(function(m) {
         input.value = v;
         if (focused) { try { const p = Math.min(pos, v.length); input.setSelectionRange(p, p); } catch (_) {} }
       }
+      _choicesMarkRow(r);
     });
     _partyRefresh();
   } else if (m.t === 'fields-request') {
@@ -9967,6 +10071,7 @@ function connect() {
     }
     if (payload.dm_latency) _showDmLatency(payload.dm_latency);
     if ('beat_pause' in payload) _showBeatPause(payload.beat_pause);
+    if ('choices' in payload) _showChoices(payload.choices);
     if (payload.dice_pending !== undefined) {
       _updateDicePendingBadge(payload.dice_pending);
     }
