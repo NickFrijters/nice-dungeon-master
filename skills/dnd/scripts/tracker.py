@@ -304,7 +304,7 @@ def _push_conditions(entity_name: str, conditions: list[str]) -> None:
         subprocess.run(
             [sys.executable, PUSH_STATS, "--player", entity_name,
              "--conditions", cond_str],
-            capture_output=True, timeout=3,
+            capture_output=True, timeout=10,     # 3 s was too short for a cold Python start on Windows
         )
     except Exception:
         pass  # Display not running — fail silently
@@ -452,6 +452,8 @@ def cmd_condition(campaign: str, entity_name: str, action: str, condition: str =
 
     elif action == "add":
         cond = condition.lower()
+        if cond == "dead":                       # a dead character is no longer unconscious or dying
+            conds[:] = [c for c in conds if c not in ("unconscious", "dying", "stable", "prone", "incapacitated")]
         if cond not in conds:
             conds.append(cond)
             _push_conditions(entity_name, conds)
@@ -527,6 +529,10 @@ def cmd_saves(campaign: str, entity_name: str, action: str) -> None:
         saves["failures"] = min(3, saves["failures"] + 1)
         if saves["failures"] >= 3:
             msg = f"{entity_name} — 3 FAILURES: character is DEAD"
+            # Dead, not unconscious: the sheet card must say so (playtest of 5 December: it still said unconscious).
+            ent["conditions"] = ["dead"] + [c for c in ent.get("conditions", [])
+                                            if c not in ("dead", "unconscious", "dying", "stable", "prone", "incapacitated")]
+            _push_conditions(entity_name, ent["conditions"])
             _send_announce(f"✗ {msg}")
             print(f"  ✗ {msg}")
         else:

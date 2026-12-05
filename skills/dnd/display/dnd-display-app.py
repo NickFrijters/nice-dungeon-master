@@ -1317,6 +1317,48 @@ def _state_md_combat(name: str):
     return not _NO_COMBAT_RE.match(m.group(1).strip())
 
 
+def _keep_remembered_fight(sstats: dict, data: dict) -> None:
+    """Loading a campaign in the middle of a fight: the display's own copy of that fight wins over a board rebuilt from
+    the notes. The display saved every turn, blow and HP change as it happened; `## Active Combat` in state.md is
+    written when the fight starts, so a rebuild from it puts the fight back at round 1 with the first creature to act
+    and an empty fight log (playtest of 5 December: Kobold 3 had attacked, the screen said round 1, Kobold 1).
+
+    Only when the pushed turn order is the same fight (at least half of the remembered names are in it); a different
+    fight, or a push that clears the board, is taken as it is. Creatures the push adds (an ally the DM had left out)
+    join the remembered order and board. Caller holds _stats_lock."""
+    old_to = sstats.get("turn_order") if isinstance(sstats.get("turn_order"), dict) else {}
+    new_to = data.get("turn_order")
+    if not (old_to.get("order") and isinstance(new_to, dict) and new_to.get("order")):
+        return
+    low = lambda n: str((n.get("name") if isinstance(n, dict) else n) or "").strip().lower()
+    old_names = [low(n) for n in old_to["order"]]
+    new_names = [str(n) for n in (_current_stats.get("turn_order") or {}).get("order") or []]
+    same = sum(1 for n in old_names if n in {low(x) for x in new_names})
+    if same * 2 < len(old_names):
+        return
+    import copy as _copy
+    to = _copy.deepcopy(old_to)
+    to["order"] = list(to["order"]) + [n for n in new_names if low(n) not in old_names]
+    _current_stats["turn_order"] = to
+    old_cb = sstats.get("combat") if isinstance(sstats.get("combat"), dict) else None
+    new_cb = _current_stats.get("combat") if isinstance(_current_stats.get("combat"), dict) else None
+    if old_cb:
+        cb = _copy.deepcopy(old_cb)
+        if new_cb:
+            for key in ("enemies", "allies"):
+                have = {low(e) for e in cb.get(key) or []}
+                cb[key] = list(cb.get(key) or []) + [e for e in new_cb.get(key) or [] if low(e) not in have]
+            om, nm = cb.get("map"), new_cb.get("map")
+            if isinstance(om, dict) and isinstance(nm, dict):
+                have = {low(t) for t in om.get("tokens") or []}
+                om["tokens"] = list(om.get("tokens") or []) + [t for t in nm.get("tokens") or [] if low(t) not in have]
+            elif isinstance(nm, dict):
+                cb["map"] = nm
+        _current_stats["combat"] = cb
+    if isinstance(sstats.get("fight"), dict):
+        _current_stats["fight"] = _copy.deepcopy(sstats["fight"])
+
+
 def _restore_campaign_display(name: str, data: dict) -> None:
     """A campaign was (re)loaded: bring back what only the display held.
 
@@ -1337,6 +1379,7 @@ def _restore_campaign_display(name: str, data: dict) -> None:
                 _current_stats[k] = sstats[k]
             else:
                 _current_stats.pop(k, None)
+        _keep_remembered_fight(sstats, data)
         # A fight the display remembers but the campaign's notes say is over (a combat that was never cleared) must not
         # open the combat screen on load.
         if _state_md_combat(name) is False:
@@ -3659,6 +3702,10 @@ def stats():
     with _stats_lock:
         _was_empty = not _current_stats.get("players")
     _fight_over = None
+    _fight_before = None
+    if "campaign" in data:                              # a (re)load push: remember the fight on screen before it lands
+        with _stats_lock:
+            _fight_before = json.loads(json.dumps({k: _current_stats.get(k) for k in ("turn_order", "combat", "fight")}))
     with _stats_lock:
         _hp_before = _hp_table(_current_stats)            # for the fight log: what changed with this push
         _to_before = dict(_current_stats.get("turn_order") or {})
@@ -3862,12 +3909,23 @@ def stats():
             import copy as _copy
             _raw = _copy.deepcopy(_current_stats["combat"])
             _same = lambda a, b: str(a or "").strip().lower() == str(b or "").strip().lower()
-            for _e in (_cp.get("enemies") or []):
-                for _t in (_raw.get("enemies") or []):
-                    if isinstance(_e, dict) and _same(_t.get("name"), _e.get("name")):
-                        for _k in ("hp", "max", "note"):
-                            if _k in _e:
-                                _t[_k] = _e[_k]
+            for _e in (_cp.get("enemies") or []) + (_cp.get("allies") or []):
+                if not isinstance(_e, dict):
+                    continue
+                _hit = [_t for _t in (_raw.get("enemies") or []) + (_raw.get("allies") or []) if _same(_t.get("name"), _e.get("name"))]
+                if not _hit and _e.get("name"):
+                    # `--enemy-hp "Linan Swift:6:11"` for a friendly NPC that is only a token on the map: from now on
+                    # it is an ally with HP (an unknown name that is not on the board at all is left alone).
+                    _tok = next((_t for _t in ((_raw.get("map") or {}).get("tokens") or [])
+                                 if _same(_t.get("name"), _e.get("name"))), None)
+                    if _tok is not None and _tok.get("side") != "enemy":
+                        _new = {"name": _tok["name"], "hp": None, "max": None}
+                        _raw.setdefault("allies", []).append(_new)
+                        _hit = [_new]
+                for _t in _hit:
+                    for _k in ("hp", "max", "note"):
+                        if _k in _e:
+                            _t[_k] = _e[_k]
             _m = _raw.get("map")
             if isinstance(_m, dict):
                 for _p in (_cp.get("tokens") or []):
@@ -3897,12 +3955,22 @@ def stats():
                  "disposition": str(n.get("disposition", ""))[:30], "image": str(n.get("image", ""))[:120]}
                 for n in (data["npcs"] or []) if isinstance(n, dict) and n.get("name")][:12]
 
-        if not data.get("replace_players"):            # a campaign (re)load is not a blow struck
+        if any(k in data for k in ("combat", "combat_patch", "turn_order", "players")):
+            try:
+                _sync_allies(_current_stats)
+            except Exception as e:
+                print(f"_sync_allies: {e}", file=sys.stderr)
+        if "players" in data:
+            for _p in _current_stats.get("players") or []:
+                if isinstance(_p, dict) and isinstance(_p.get("conditions"), list):
+                    _p["conditions"] = _clean_conditions(_p["conditions"])
+
+        if not data.get("replace_players") and "campaign" not in data:     # a campaign (re)load is not a blow struck
             try:
                 _fight_over = _fight_track(_current_stats, _hp_before, _to_before)
             except Exception as e:
                 print(f"_fight_track: {e}", file=sys.stderr)
-        elif not ((_current_stats.get("turn_order") or {}).get("order")):
+        if data.get("replace_players") and not ((_current_stats.get("turn_order") or {}).get("order")):
             _current_stats.pop("fight", None)
 
         current = dict(_current_stats)
@@ -3964,6 +4032,12 @@ def stats():
                     current = dict(_current_stats)
             except Exception as e:
                 print(f"_restore_campaign_display: {e}", file=sys.stderr)
+        elif _new_camp and _new_camp == _prev_camp and _fight_before:
+            # The campaign was on screen already (the Load button shows it at once, before the DM's own load push): the
+            # fight that was on screen wins over the DM's rebuild of it, just as the saved copy does.
+            with _stats_lock:
+                _keep_remembered_fight(_fight_before, data)
+                current = dict(_current_stats)
         _awaiting_restore = False
         # Resolve and stash the ruleset for this campaign so the sidebar badge
         # can render. Defaults to '2014' for legacy campaigns predating the
@@ -4766,12 +4840,16 @@ def combat_hp():
             _post_stats({"players": [{"name": pc["name"], "hp": {"current": cur, "max": mx}}]})
             done.append({"name": pc["name"], "hp": cur, "max": mx})
             continue
-        en = next((e for e in ((_current_stats.get("combat") or {}).get("enemies") or []) if _same_name(e.get("name"), name)), None)
-        if en is not None:
+        cb = _current_stats.get("combat") or {}
+        en = next((e for e in (cb.get("enemies") or []) + (cb.get("allies") or []) if _same_name(e.get("name"), name)), None)
+        if en is not None and en.get("hp") is not None:
             mx = int(en.get("max") or 0)
             cur = max(0, min(mx or 10**6, int(en.get("hp") or 0) + delta))
             _post_stats({"combat_patch": {"enemies": [{"name": en["name"], "hp": cur}]}})
             done.append({"name": en["name"], "hp": cur, "max": mx})
+        elif en is not None or any(_same_name(t.get("name"), name) for t in ((cb.get("map") or {}).get("tokens") or [])):
+            # A friendly NPC on the board without known HP: say so, so the DM gives it HP instead of the hit vanishing.
+            done.append({"name": name, "error": "no HP known: give it with --enemy-hp \"NAME:HP:MAX\""})
         else:
             done.append({"name": name, "error": "not found"})
     return jsonify({"changes": done}), 200
@@ -4957,6 +5035,67 @@ def _hp_table(stats: dict) -> dict:
     return out
 
 
+def _party_name(stats: dict, name) -> bool:
+    """A token name that stands for a player character ("Milo" on the map for "Milo Hearthglow")."""
+    n = str(name or "").strip().lower()
+    for p in stats.get("players") or []:
+        full = str(p.get("name") or "").strip().lower() if isinstance(p, dict) else ""
+        if full and (n == full or n == full.split()[0] or full.startswith(n + " ")):
+            return True
+    return False
+
+
+def _sync_allies(stats: dict) -> list:
+    """Friendly NPCs fighting with the party take part in the fight like everyone else (playtest of 5 December: Linan
+    was a token on the map and got attacked, but was never in the turn order or in the allies list).
+
+    Every friendly token on the board that is not a player character gets an entry in `combat.allies` (HP unknown
+    until the DM gives it), and every ally that is missing from the turn order is added to it, at the end of the
+    round. Returns the names added to the turn order. Caller holds _stats_lock."""
+    cb = stats.get("combat")
+    if not isinstance(cb, dict):
+        return []
+    allies = cb.setdefault("allies", [])
+    if not isinstance(allies, list):
+        allies = cb["allies"] = []
+    low = lambda v: str(v or "").strip().lower()
+    have = {low(a.get("name")) for a in allies if isinstance(a, dict)}
+    for t in ((cb.get("map") or {}).get("tokens") or []):
+        if not isinstance(t, dict) or t.get("side") == "enemy" or not t.get("name"):
+            continue
+        if low(t["name"]) in have or _party_name(stats, t["name"]):
+            continue
+        allies.append({"name": str(t["name"])[:40], "hp": None, "max": None, "note": ""})
+        have.add(low(t["name"]))
+    to = stats.get("turn_order")
+    if not (isinstance(to, dict) and isinstance(to.get("order"), list) and to["order"]):
+        return []
+    in_order = {low(n) for n in to["order"]}
+    added = [a["name"] for a in allies if isinstance(a, dict) and a.get("name") and low(a["name"]) not in in_order
+             and not _party_name(stats, a["name"])]
+    if added:
+        to["order"] = list(to["order"]) + added
+    return added
+
+
+_DEAD_DROPS = {"unconscious", "dying", "stable", "stabilized", "stabilised", "incapacitated", "prone"}
+
+
+def _clean_conditions(conds: list) -> list:
+    """One entry per condition whatever its capitals ("unconscious" and "Unconscious" are one), and a dead character
+    is dead, not unconscious (playtest of 5 December: the sheet said unconscious twice, and still after he died)."""
+    out, seen = [], set()
+    for c in conds:
+        k = str(c or "").strip()
+        if not k or k.lower() in seen:
+            continue
+        seen.add(k.lower())
+        out.append(k)
+    if "dead" in seen:
+        out = [c for c in out if c.lower() not in _DEAD_DROPS]
+    return out
+
+
 def _fight_track(stats: dict, before: dict, old_to: dict) -> "dict | None":
     """Update stats['fight'] from the HP change of one push. Returns the fight summary when the fight just ended.
 
@@ -4969,7 +5108,9 @@ def _fight_track(stats: dict, before: dict, old_to: dict) -> "dict | None":
     if on and not isinstance(fight, dict):
         fight = stats["fight"] = {"started": _time.time(), "log": [], "tally": {}, "round": int(to.get("round") or 1),
                                   "foes": {}}
-        before = _hp_table(stats)                       # the opening board is the starting point, not damage
+        if not (isinstance(old_to, dict) and old_to.get("order")):
+            before = _hp_table(stats)                   # the opening board is the starting point, not damage
+        # (a fight already under way that had lost its log keeps this push's blows: they really happened)
     if not isinstance(fight, dict):
         return None
     after = _hp_table(stats)

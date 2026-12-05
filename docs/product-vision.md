@@ -68,9 +68,6 @@ Found in the playtest of 5 December 2026 (version 2.64.0):
 - COMBAT: After loading a game saved mid-fight, the screen opens on combat with no buttons and no explanation. Always show whose turn it is ("Kobold 1's turn, the DM is playing it").
 - COMBAT: When several NPCs have their turn after each other, the DM prepares all of those turns in advance, so every click on "Continue" plays the next one instantly. (This also fixes most of the slow 11 to 17 second waits per enemy turn.)
 - COMBAT: A dying character (0 hit points) gets a "Death save" button on their turn.
-- COMBAT: The turn order saved from the last session was wrong (Kobold 3 had already attacked, the screen still showed round 1, Kobold 1, and the DM had to "correct" it). The battle log also stayed empty although attacks happened.
-- COMBAT: An NPC fighting on your side (Linan) was on the map and got attacked, but was never in the turn order or in the allies list.
-- COMBAT: A character's sheet listed "unconscious" twice, and still said unconscious after he died.
 
 ## Status
 - **v1 (done):** `/dm:dnd menu` starts the display. The Main Menu lists your campaigns, and clicking Load hands the request to Claude, who loads it and switches the browser to the play screen. "Manage characters" and "Settings" are placeholders.

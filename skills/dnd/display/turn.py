@@ -301,10 +301,7 @@ def main(argv=None) -> int:
                 name, _, d = spec.rpartition(":")
                 changes.append({"name": name.strip(), "delta": int(d)})
             for c in _post_json("/combat/hp", {"changes": changes}).get("changes", []):
-                notes.append(f"HP {c['name']} {c['hp']}/{c['max']}" if "hp" in c else f"HP {c['name']}: not found")
-        if a.next_turn:
-            r = _post_json("/turn/next", {})
-            notes.append(f"TURN {r.get('current')} (round {r.get('round')})")
+                notes.append(f"HP {c['name']} {c['hp']}/{c['max']}" if "hp" in c else f"HP {c['name']}: {c.get('error') or 'not found'}")
     except Exception as e:
         print(f"turn.py: board bookkeeping failed: {e}", file=sys.stderr)
     for n in notes:
@@ -375,6 +372,15 @@ def main(argv=None) -> int:
                 micro_save.main(args)
         except Exception as e:      # the turn is on screen already; a failed save must not hide that
             print(f"turn.py: micro-save failed: {e}", file=sys.stderr)
+
+    # The turn moves on only after every HP change of this call is on the board (--hp-delta, --enemy-hp, the
+    # narration's --stat-hp): the fight log credits a change to whoever's turn it is when it arrives.
+    if a.next_turn:
+        try:
+            r = _post_json("/turn/next", {})
+            print(f"TURN {r.get('current')} (round {r.get('round')})", flush=True)
+        except Exception as e:
+            print(f"turn.py: could not move to the next turn: {e}", file=sys.stderr)
 
     if a.turn_current or a.turn_round is not None:
         payload = {}
