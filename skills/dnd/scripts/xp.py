@@ -374,7 +374,7 @@ def _rate(adj: float, t: list[float]) -> str:
 
 def _aim(dial: str, level: int, members: float) -> str:
     """The tier to aim for. A lone character at levels 1 to 4 aims one step lower:
-    one bad round (two hits, a crit) drops her, and nobody can pick her up."""
+    one bad round (two hits, a crit) drops them, and nobody can pick them up."""
     aim = DIAL_AIM.get(dial, "medium")
     if members < 2 and level <= 4 and aim != "easy":
         aim = _TIERS[_TIERS.index(aim) - 1]
