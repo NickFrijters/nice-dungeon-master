@@ -1683,6 +1683,61 @@ def summary_session(name, number):
     return _summary_page(name, number)
 
 
+# ── Is there a newer version? ──────────────────────────────────────────────────
+# Pulling new code does not update the installed plugin that /dm:dnd runs (it lives
+# in Claude Code's plugin cache), so a table can end up playing an old version
+# without noticing (playtest, 5 December 2026). The start screen compares its own
+# version with the newest published one, checked in the background at most every
+# 30 minutes. DND_UPDATE_CHECK=off turns it off; DND_UPDATE_VERSION_URL points it
+# elsewhere (the same knobs as scripts/update_skill.py).
+_UPDATE_URL = os.environ.get("DND_UPDATE_VERSION_URL", "").strip() or \
+    "https://raw.githubusercontent.com/NickFrijters/nice-dungeon-master/main/VERSION"
+_latest = {"version": None, "checked": 0.0, "busy": False}
+
+
+def _ver_tuple(v: str):
+    out = []
+    for part in str(v).split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        out.append(int(digits) if digits else 0)
+    return tuple(out)
+
+
+def _fetch_latest_version():
+    try:
+        import urllib.request
+        with urllib.request.urlopen(_UPDATE_URL, timeout=4) as resp:
+            v = resp.read(64).decode("utf-8", "replace").strip()
+        if v and all(ch.isdigit() or ch == "." for ch in v):
+            _latest["version"] = v
+    except Exception:
+        pass                                   # offline: no warning, try again later
+    finally:
+        _latest["busy"] = False
+
+
+def _latest_version():
+    """The newest published version, or None when unknown. Never blocks."""
+    if os.environ.get("DND_UPDATE_CHECK", "on").lower() in ("off", "0", "no"):
+        return None
+    if not _latest["busy"] and _time.time() - _latest["checked"] > 1800:
+        _latest["busy"] = True
+        _latest["checked"] = _time.time()
+        threading.Thread(target=_fetch_latest_version, daemon=True).start()
+    return _latest["version"]
+
+
+def _update_check(current: str):
+    """A start-screen check when this display is older than the newest version, else None."""
+    newest = _latest_version()
+    if not newest or not current or _ver_tuple(newest) <= _ver_tuple(current):
+        return None
+    return {"id": "update", "ok": False, "newest": newest,
+            "label": f"This is an older version ({current}); version {newest} is available",
+            "hint": "Close the game, then in the DM window type: /plugin update dm@nice-dungeon-master "
+                    "and then /reload-plugins, and type /dm:dnd again. (Or ask Claude to update it.)"}
+
+
 @app.route("/menu/health")
 def menu_health():
     """The start-up self-check, in plain words: what works, what is missing and what to do about it."""
@@ -1702,11 +1757,15 @@ def menu_health():
         checks.append({"id": "voice", "ok": True, "label": "Voice off (text only)", "hint": "", "info": True})
     if not st.get("sound_effects", True):
         checks.append({"id": "sfx", "ok": True, "label": "Sound effects off", "hint": "", "info": True})
+    version = _app_version()
+    upd = _update_check(version)
+    if upd:
+        checks.insert(0, upd)
     n = len(_list_campaigns())
     if n == 0:
         checks.append({"id": "campaigns", "ok": False, "label": "No campaigns yet",
                        "hint": "Start a new campaign or import an adventure below."})
-    return jsonify({"version": _app_version(), "dm": dm, "checks": checks, "campaigns": n,
+    return jsonify({"version": version, "latest": (upd or {}).get("newest"), "dm": dm, "checks": checks, "campaigns": n,
                     "ok": all(c["ok"] for c in checks)})
 
 
@@ -5298,6 +5357,16 @@ def stream():
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
+    # Never run next to another display: on Windows a second copy can bind the same
+    # port (one on 127.0.0.1, one on 0.0.0.0) and the old one keeps answering.
+    _port = int(os.environ.get("DND_DISPLAY_PORT", "5001"))
+    try:
+        with socket.create_connection(("127.0.0.1", _port), timeout=0.5):
+            print(f"Another display is already running on port {_port}; not starting a second one.")
+            print("Stop it first (bash stop-displays.sh), or let start-display.sh do that.")
+            sys.exit(3)
+    except OSError:
+        pass
     # Wire audio SFX broadcast now that _broadcast is defined
     if _audio:
         _audio.set_broadcast(_broadcast)
@@ -5342,5 +5411,5 @@ if __name__ == "__main__":
         threading.Thread(target=_tts.warm_up, daemon=True).start()
     # DND_DISPLAY_PORT lets a second copy run beside the live one (testing only);
     # send.py, push_stats.py and the launcher all assume the default 5001.
-    app.run(host=host, port=int(os.environ.get("DND_DISPLAY_PORT", "5001")),
+    app.run(host=host, port=_port,
             threaded=True, debug=False, ssl_context=ssl_ctx)

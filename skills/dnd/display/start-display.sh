@@ -100,13 +100,14 @@ fi
 
 SCHEME=$($TLS_MODE && echo "https" || echo "http")
 
-# ── Force-kill previous display instance ─────────────────────────────────────
-if [[ -f "$PID_FILE" ]]; then
-  kill -9 "$(cat "$PID_FILE")" 2>/dev/null || true
-  rm -f "$PID_FILE"
-fi
-pkill -9 -f "dnd-display-app\.py" 2>/dev/null || true
-sleep 0.3
+# ── Stop every previous display (old versions included) ──────────────────────
+# Not just the last pid: on Windows an old copy can keep listening next to the
+# new one and keep answering. stop-displays.sh waits until the port is free.
+bash "$DISPLAY_DIR/stop-displays.sh" || exit 1
+
+# The version this launcher belongs to; checked against the running display below.
+EXPECTED_VERSION="$("$PY" -c "import json,os,sys;print(json.load(open(os.path.join(sys.argv[1],'..','..','.claude-plugin','plugin.json'),encoding='utf-8')).get('version',''))" "$DISPLAY_DIR" 2>/dev/null)"
+[ -z "$EXPECTED_VERSION" ] && EXPECTED_VERSION="$(tr -d '[:space:]' < "$DISPLAY_DIR/../../../VERSION" 2>/dev/null)"
 
 # ── Dependency check (first run) ──────────────────────────────────────────────
 # The display companion is optional — core gameplay (dice, combat, tracker, XP,
@@ -126,17 +127,51 @@ fi
 APP_ARGS="$LAN_FLAG $MENU_FLAG"
 $TLS_MODE && APP_ARGS="$APP_ARGS --tls"
 
-nohup "$PY" "$DISPLAY_DIR/dnd-display-app.py" $APP_ARGS > "$LOG" 2>&1 &
-echo $! > "$PID_FILE"
-
 LOCAL_URL="${SCHEME}://localhost:5001"
+CHECK_URL="${SCHEME}://127.0.0.1:5001"
 
-# Wait up to 5 s for the server to become ready
-for i in $(seq 1 10); do
-  sleep 0.5
-  if curl -sk "$LOCAL_URL/ping" > /dev/null 2>&1; then
+# The version the display that answers on the port says it is ("" = an old copy
+# that does not report one).
+_running_version() {
+  curl -sk -m 2 "$CHECK_URL/menu/health" 2>/dev/null \
+    | "$PY" -c "import json,sys;print(json.load(sys.stdin).get('version',''))" 2>/dev/null
+}
+
+_start_app() {
+  nohup "$PY" "$DISPLAY_DIR/dnd-display-app.py" $APP_ARGS > "$LOG" 2>&1 &
+  echo $! > "$PID_FILE"
+}
+
+_start_app
+VERSION_OK=false
+for try in 1 2; do
+  # Wait up to 5 s for the server to become ready
+  UP=false
+  for i in $(seq 1 10); do
+    sleep 0.5
+    curl -sk "$CHECK_URL/ping" > /dev/null 2>&1 && { UP=true; break; }
+  done
+  $UP || break                       # did not start at all: reported below
+  RUNNING_VERSION="$(_running_version)"
+  if [[ -z "$EXPECTED_VERSION" || "$RUNNING_VERSION" == "$EXPECTED_VERSION" ]]; then
+    VERSION_OK=true; break
+  fi
+  # Something else answers: an old display survived. Stop everything and start again once.
+  echo "An older display (version ${RUNNING_VERSION:-unknown}) was still answering; stopping it and starting version $EXPECTED_VERSION again."
+  bash "$DISPLAY_DIR/stop-displays.sh" || break
+  _start_app
+done
+if $UP && ! $VERSION_OK; then
+  echo ""
+  echo "WARNING: the display that answers is version ${RUNNING_VERSION:-unknown}, not $EXPECTED_VERSION."
+  echo "Close every window running the D&D display (or restart the computer), then start again."
+  exit 1
+fi
+
+for i in 1; do
+  if curl -sk "$CHECK_URL/ping" > /dev/null 2>&1; then
     echo ""
-    echo "Display started — $LOCAL_URL"
+    echo "Display started — $LOCAL_URL   (version $RUNNING_VERSION)"
     [[ -n "$LAN_IP" ]] && echo "On the TV / other devices open:  ${SCHEME}://${LAN_IP}:5001"
 
     if $TLS_MODE; then

@@ -150,6 +150,8 @@ The skill tracks releases via a top-level `VERSION` file and per-release notes i
 
 **Plugin installs update through the plugin manager** — run `/plugin update dm` instead. `/dm:dnd update` detects a plugin install and points you there rather than git-pulling under the manager's tracked state.
 
+**Working from a clone and playing through the plugin?** A `git pull` does not update the installed plugin that `/dm:dnd` runs (it is a separate copy in Claude Code's plugin cache). Run `bash scripts/sync.sh` instead: it pulls, updates the plugin and says whether the installed version matches. The Main Menu also warns ("This is an older version") when a newer version has been published, and the display launcher stops every older display before it starts and checks the version that answers.
+
 The `--check` output includes both sides' version strings so you can see at a glance whether you've fallen behind. After updating, restart Claude Code so the new `SKILL.md` and command procedures load.
 
 The skill follows [semantic versioning](https://semver.org/): `MAJOR.MINOR.PATCH`. Breaking changes that require campaign-data migration bump MAJOR; new opt-in features bump MINOR; bug fixes bump PATCH. Active campaigns continue to work across MINOR/PATCH bumps without action.
