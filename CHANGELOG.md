@@ -10,6 +10,15 @@ Versions before **1.6.0** are reconstructed retroactively from git history; the 
 
 ## [Unreleased]
 
+## [2.67.0] — 2026-12-05 — startup always runs the newest version
+
+### Fixed
+- **Startup always runs the newest version.** Found in the 5 December playtest: an old display kept running next to the new one and kept answering, and pulling new code did not update the game `/dm:dnd` actually runs.
+  - The launcher now stops **every** running display before it starts (the last one it started, every display process, also on Windows where Git Bash could not see them, and whatever still listens on port 5001), waits until the port is free, and afterwards asks the display that answers which version it is. If an older one still answers it stops everything and starts again; if that fails it says so plainly. New `display/stop-displays.sh`, also used by `scripts/dev-restart.sh`.
+  - A display refuses to start when another one already answers on its port, instead of running beside it.
+  - The Main Menu warns **"This is an older version (2.64.0); version 2.67.0 is available"** when a newer version has been published, with what to do, and the version chip turns red. Checked in the background at most every 30 minutes; offline means no warning. `DND_UPDATE_CHECK=off` turns it off.
+  - New `scripts/sync.sh` for a computer that plays from a clone: pulls the latest code **and** updates the installed plugin (`claude plugin marketplace update` + `claude plugin update dm@nice-dungeon-master`), then says whether the installed version matches.
+
 ## [2.66.0] — 2026-12-05 — Fights a solo character can survive
 
 ### Added

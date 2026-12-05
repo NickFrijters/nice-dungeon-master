@@ -58,6 +58,7 @@
   .chip.bad { color:#f0b9a8; border-color:#a8483a; background:#2a1612; }
   .chip.info { color:var(--dim); }
   .chip.ver { margin-left:auto; font:11px ui-monospace, Consolas, monospace; border-color:transparent; }
+  .chip.ver.old { color:#f0b9a8; }   /* an older version than the newest published one */
   .hint { color:#f0c8bc; font-size:.92rem; margin:-12px 0 18px; }
   #start-big { display:flex; align-items:center; gap:18px; margin:0 0 8px; padding:18px 22px; border-radius:12px; border:2px solid var(--gold);
                background:linear-gradient(135deg,#2e2110,#1f1a17); }
@@ -432,7 +433,11 @@ async function refreshHealth() {
       el.textContent = (c.info ? '' : (c.ok ? '✓ ' : '⚠ ')) + c.label;
       box.appendChild(el);
     });
-    if (h.version) { const v = document.createElement('span'); v.className = 'chip ver'; v.textContent = 'v' + h.version; box.appendChild(v); }
+    if (h.version) {
+      const v = document.createElement('span'); v.className = 'chip ver' + (h.latest ? ' old' : '');
+      v.textContent = 'v' + h.version + (h.latest ? ' (newest: v' + h.latest + ')' : '');
+      box.appendChild(v);
+    }
     const hints = document.getElementById('health-hints'); hints.textContent = '';
     h.checks.filter(c => !c.ok && c.hint).forEach(c => { const p = document.createElement('p'); p.className = 'hint'; p.textContent = c.hint; hints.appendChild(p); });
     updateStartBig();
