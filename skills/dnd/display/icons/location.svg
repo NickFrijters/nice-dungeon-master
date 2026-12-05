@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- location: drawn for nice-dungeon-master by scripts/make_icons.py -->
+<g fill="#2a1d12" stroke="#d9b45b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="58" rx="14" ry="3.5" fill="none" stroke-width="2"/><path d="M32,58 C24,46 11,37 11,23 C11,11 20,3 32,3 C44,3 53,11 53,23 C53,37 40,46 32,58 Z"/><circle cx="32" cy="23" r="8.5" fill="#f3dc9a" stroke="none"/><circle cx="32" cy="23" r="3.5" fill="#2a1d12" stroke="none"/></g>
+</svg>

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- class_druid: drawn for nice-dungeon-master by scripts/make_icons.py -->
+<g fill="#2a1d12" stroke="#d9b45b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(25 32 32)"><path d="M32,4 C49,13 55,34 32,59 C9,34 15,13 32,4 Z"/><path d="M32,12 V57 M32,24 L24,17 M32,24 L40,17 M32,34 L21,26 M32,34 L43,26 M32,44 L24,37 M32,44 L40,37" fill="none" stroke="#f3dc9a" stroke-width="1.8"/></g></g>
+</svg>
